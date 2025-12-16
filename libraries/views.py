@@ -68,6 +68,7 @@ from .utils import (
     designed_for_html,
     benchmark_sets,
     build_canonical_uri,
+    get_tools,
 )
 from .constants import LATEST_RELEASE_URL_PATH_STR
 
@@ -409,6 +410,7 @@ class LibraryListBase(BoostVersionMixin, V3Mixin, VersionAlertMixin, ListView):
         kwargs = kwargs | self.kwargs
         context = super().get_context_data(**kwargs)
         context["categories"] = self.get_categories(context["selected_version"])
+        context["tools"] = get_tools()
         # todo: add tests for sort order
         if self.kwargs.get("category_slug"):
             context["category"] = get_object_or_404(
@@ -561,6 +563,23 @@ class LibraryCategorized(LibraryListBase):
             results_by_category.append(
                 {"category": category, "library_version_list": library_versions}
             )
+
+        # Add tools as a separate category
+        tools = get_tools()
+        if tools:
+            # Create a simple object for tools category
+            class ToolsCategory:
+                name = "Tools"
+                slug = "tools"
+
+            results_by_category.append(
+                {
+                    "category": ToolsCategory(),
+                    "library_version_list": [],
+                    "tools": tools,
+                }
+            )
+
         self._results_by_category_cache_key = cache_key
         self._results_by_category_cache = results_by_category
         return results_by_category
