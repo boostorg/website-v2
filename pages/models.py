@@ -38,7 +38,7 @@ from django.utils.html import strip_tags
 from django.utils.text import Truncator, slugify
 from django.utils.timezone import localtime, now
 
-from stripe import StripeError
+from stripe import StripeError, APIConnectionError, InvalidRequestError
 
 from modelcluster.contrib.taggit import ClusterTaggableManager
 
@@ -776,7 +776,7 @@ class DonationPage(BasePage):
             ctx["donation_prices"], ctx["default_donation_price"] = (
                 self.get_donation_prices()
             )  # cached 5 min
-        except StripeError:
+        except StripeError or APIConnectionError or InvalidRequestError:
             logger.exception(
                 "donation_prices_unavailable", product=self.donation_product_id
             )
@@ -825,40 +825,47 @@ class DonationPage(BasePage):
 
         if request.method == "POST":
             form = DonationForm(request.POST)
-            if form.is_valid():
-                try:
+            try:
+                if form.is_valid():
                     order = form.save()
-                except StripeError as e:
-                    response = JsonResponse({"errors": {"stripe_error": str(e)}})
-                    response.status_code = e.http_status
-                    return response
-                donation = CharitableDonation.objects.create(
-                    donation_name=f"{order.get("first_name")} {order.get("last_name")}",
-                    email=order.get("email"),
-                    amount=order.get("amount"),
-                    stripe_payment_id=order.get("payment_intent_id"),
-                    corporation_name=order.get("organization"),
-                    giving_for_org=order.get("giving_for_org"),
-                    subscribe_mailing=order.get("subscribe_mailing"),
-                    donor_opt_out=order.get("donor_opt_out"),
-                )
-
-                card_last_4 = order.get("card4")
-                card_brand = order.get("card_brand")
-                email = order.get("email")
-
-                send_donation_receipt.delay(donation.id, card_last_4, card_brand, email)
-
-                return JsonResponse(
-                    {
-                        "redirect_url": reverse_lazy(
-                            "thank_you", kwargs={"slug": donation.uuid}
+                    if order.get("payment_intent_status") == "requires_action":
+                        return JsonResponse(
+                            {"errors": {"stripe_error": "Card requires action."}},
+                            status=400,
                         )
-                    }
-                )
-            else:
-                response = JsonResponse({"errors": form.errors})
-                response.status_code = 400
+                    donation = CharitableDonation.objects.create(
+                        donation_name=f"{order.get("first_name")} {order.get("last_name")}",
+                        email=order.get("email"),
+                        amount=order.get("amount"),
+                        stripe_payment_id=order.get("payment_intent_id"),
+                        corporation_name=order.get("organization"),
+                        giving_for_org=order.get("giving_for_org"),
+                        subscribe_mailing=order.get("subscribe_mailing"),
+                        donor_opt_out=order.get("donor_opt_out"),
+                    )
+
+                    card_last_4 = order.get("card4")
+                    card_brand = order.get("card_brand")
+                    email = order.get("email")
+
+                    send_donation_receipt.delay(
+                        donation.id, card_last_4, card_brand, email
+                    )
+
+                    return JsonResponse(
+                        {
+                            "redirect_url": reverse_lazy(
+                                "thank_you", kwargs={"slug": donation.uuid}
+                            )
+                        }
+                    )
+                else:
+                    response = JsonResponse({"errors": form.errors})
+                    response.status_code = 400
+                    return response
+            except StripeError or APIConnectionError or InvalidRequestError as e:
+                response = JsonResponse({"errors": {"stripe_error": e.user_message}})
+                response.status_code = e.http_status or 400
                 return response
 
         context = self.get_context(request)

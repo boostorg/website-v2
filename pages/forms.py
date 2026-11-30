@@ -41,17 +41,21 @@ class DonationForm(forms.Form):
 
     def clean(self):
         cleaned_data = super().clean()
+        if self.errors:
+            return cleaned_data
+
         price_id = cleaned_data.get("price")
         if not price_id:
             self.add_error("", forms.ValidationError("Price cannot be blank"))
             return cleaned_data
+
         price = retrive_price(price_id=price_id)
         custom_amount = cleaned_data.get("custom_amount")
         if price.custom_unit_amount and not custom_amount:
             self.add_error(
                 "custom_amount",
                 forms.ValidationError(
-                    "When selecting other, you must select an amount."
+                    "When selecting other, you must enter an amount."
                 ),
             )
         else:
@@ -92,6 +96,7 @@ class DonationForm(forms.Form):
         )
         return {
             **data,
+            "payment_intent_status": payment_intent.status,
             "payment_intent_id": payment_intent.id,
             "amount": payment_intent.amount,
             "card4": payment_method_object.card.last4,
