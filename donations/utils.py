@@ -34,11 +34,20 @@ def get_payment_method(pm_id: str) -> PaymentMethod:
 def create_payment_intent(
     amount: int,
     payment_method: str,
+    user_name: str,
+    user_email: str,
 ):
+    customer = client.v1.customers.create(
+        {
+            "email": user_email,
+            "name": user_name,
+        }
+    )
     return client.v1.payment_intents.create(
         {
             "currency": "usd",
             "confirm": True,
+            "customer": customer.id,
             "payment_method": payment_method,
             "amount": amount,
             "automatic_payment_methods": {
@@ -58,8 +67,15 @@ def retrive_price(
 def create_payment_intent_from_products(
     order_items: List[OrderItem],
     payment_method: str,
+    user_name: str,
+    user_email: str,
 ):
     total = 0
     for item in order_items:
         total += item.amount * item.price
-    return create_payment_intent(total, payment_method)
+    return create_payment_intent(
+        amount=total,
+        payment_method=payment_method,
+        user_name=user_name,
+        user_email=user_email,
+    )

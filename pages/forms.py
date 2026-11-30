@@ -22,7 +22,7 @@ class DonationForm(forms.Form):
         required=False,
     )
     subscribe_mailing = forms.BooleanField(
-        label="Send me occassional updates about boost.",
+        label="Send me occassional updates about Boost.",
         required=False,
     )
     donor_opt_out = forms.BooleanField(
@@ -85,7 +85,10 @@ class DonationForm(forms.Form):
 
         payment_method_object = get_payment_method(payment_method)
         payment_intent = create_payment_intent_from_products(
-            order_items=order_items, payment_method=payment_method
+            order_items=order_items,
+            payment_method=payment_method,
+            user_name=f"{data.get("first_name")} {data.get("last_name")}",
+            user_email=data.get("email"),
         )
         return {
             **data,

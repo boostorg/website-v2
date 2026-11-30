@@ -19,7 +19,8 @@
     padding: var(--space-large);
     border-radius: var(--border-radius-xl);
     font-family: var(--font-sans);
-    background: var(--color-surface-weak);
+    background: var(--color-surface-brand-accent-default);
+    color: var(--color-text-on-accent);
     border: 1px solid var(--color-stroke-weak);
     pointer-events: all;
 }
@@ -94,7 +95,7 @@
     gap: var(--space-large);
     font-family: var(--font-sans);
     color: var(--color-text-primary);
-    padding: 80px 10% 43px 10%;
+    margin: 80px 10% 43px 10%;
 
     color: var(--color-text-secondary);
     font-family: var(--font-sans);
@@ -103,6 +104,23 @@
     line-height: var(--line-height-loose);
     letter-spacing: var(--letter-spacing-tight);
     justify-content: center;
+
+
+    background-color: var(--color-surface-weak);
+    border-radius: var(--border-radius-xl);
+    border: 1px solid var(--color-stroke-weak);
+    padding: var(--space-xl);
+}
+
+.donation_page h1 {
+    padding-bottom: var(--space-large);
+}
+
+.donation_page .btn {
+    width: fit-content;
+    align-self: center;
+    justify-self: center;
+    min-width: 400px;
 }
 
 .donation_page ul {
@@ -118,11 +136,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-default);
-    padding: var(--space-xl);
     margin: var(--space-xl) 0;
-    background-color: var(--color-surface-weak);
-    border-radius: var(--border-radius-xl);
-    border: 1px solid var(--color-stroke-weak);
 }
 
 .donation_form__org_input {
@@ -154,6 +168,7 @@
 .donation__prices .btn {
     pointer-events: none;
     width: 100%;
+    min-width: 0px !important;
 }
 
 .donation__prices label {
@@ -192,12 +207,16 @@ td {
     }
 
     .donation_page {
-        padding-top: 32px;
-        padding-left: var(--space-medium);
-        padding-right: var(--space-medium);
+        margin-top: 32px;
+        margin-left: var(--space-medium);
+        margin-right: var(--space-medium);
     }
 
     .donation__prices {
         grid-template-columns: repeat(2, 1fr);
+    }
+
+    .donation_page .btn {
+        min-width: 100%;
     }
 }

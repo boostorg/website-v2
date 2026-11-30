@@ -11,5 +11,7 @@
             <li>Share it. Pre-filled post: "I just gave to Boost to keep the C++ libraries I use every day free and maintained. Join me: [link] #GivingTuesday #cpp"</li>
             <li>Ask your employer to match. "Many companies match employee gifts. Check your giving portal or ask HR."</li>
         </ul>
+        {% url 'home' as home_url %}
+        {% include "v3/includes/_button.html" with label="Return Home" url=home_url style="accent" %}
     </div>
 {% endblock %}

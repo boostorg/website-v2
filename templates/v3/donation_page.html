@@ -32,7 +32,7 @@
                             {% if price.unit_amount %}
                                 {% with price.unit_amount|stringformat:"s"|slice:":-2" as dollar_price %}
                                     {% with price.unit_amount|stringformat:"s"|slice:"-2:" as cents_price %}
-                                        {% include "v3/includes/_button.html" with label="$"|add:dollar_price|add:"."|add:cents_price style="secondary" extra_classes="btn-flex" %}
+                                        {% include "v3/includes/_button.html" with label="$"|add:dollar_price style="secondary" extra_classes="btn-flex" %}
                                     {% endwith %}
                                 {% endwith %}
                             {% else %}
