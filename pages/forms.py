@@ -41,11 +41,18 @@ class DonationForm(forms.Form):
 
     def clean(self):
         cleaned_data = super().clean()
-        price = retrive_price(cleaned_data.get("price"))
+        price_id = cleaned_data.get("price")
+        if not price_id:
+            self.add_error("", forms.ValidationError("Price cannot be blank"))
+            return cleaned_data
+        price = retrive_price(price_id=price_id)
         custom_amount = cleaned_data.get("custom_amount")
         if price.custom_unit_amount and not custom_amount:
-            raise forms.ValidationError(
-                "When selecting other, you must select an amount."
+            self.add_error(
+                "custom_amount",
+                forms.ValidationError(
+                    "When selecting other, you must select an amount."
+                ),
             )
         else:
             if (
@@ -53,7 +60,10 @@ class DonationForm(forms.Form):
                 and price.custom_unit_amount.minimum
                 and custom_amount * 100 < price.custom_unit_amount.minimum
             ):
-                raise forms.ValidationError("Selected price less than the minimum.")
+                self.add_error(
+                    "custom_amount",
+                    forms.ValidationError("Selected price less than the minimum."),
+                )
         return cleaned_data
 
     def save(self):

@@ -65,7 +65,7 @@
                 {% include "v3/includes/_field_include.html" with bound_field=donation_form.donor_opt_out %}
             </div>
             <div id="payment-element"></div>
-            <small x-text="errors.stripe_errors"></small>
+            <p class="donation__error" role="alert" x-text="errors.form"></p>
             {% include "v3/includes/_button.html" with label="Donate" style="accent" type="submit" alpine_disabled="submitting" %}
         </form>
         <small>{{ self.legal_copy|richtext }}</small>
@@ -89,40 +89,31 @@
                     payment.mount("#payment-element");
                 },
                 async onSubmit(event) {
-                    event.preventDefault()
-                    this.submitting = true;
+                    event.preventDefault();
+                    if (this.submitting) return;
                     const form = event.target;
+                    this.submitting = true;
+                    this.errors = {custom_amount: "", form: ""};
+                    try {
+                        const {error: submitError} = await elements.submit();
+                        if (submitError) return (this.errors.form = submitError.message);
+                        const {paymentMethod, error} = await stripe.createPaymentMethod({elements});
+                        if (error) return (this.errors.form = error.message);
 
-                    const formData = new FormData(form)
-                    await elements.submit()
-                    const result = await stripe.createPaymentMethod({elements})
-                    if(response.paymentMethod) {
-                        formData.append('payment_method', result.paymentMethod?.id)
-                    }
-                    else {
-                        this.errors.stripe_errors = result.error
-                    }
-
-                    await fetch(
-                        form.target,
-                        {
-                            method: form.method,
-                            body: formData,
+                        const formData = new FormData(form);
+                        formData.append('payment_method', paymentMethod.id);
+                        const response = await fetch(form.action, {method: "POST", body: formData});
+                        const json = await response.json().catch(() => ({error: "Something went wrong. Please try again in a moment."}));
+                        if (json.redirect_url) {
+                            window.location.href = json.redirect_url;
+                            return;
                         }
-                        ).then(async (response)=> {
-                            const json = await response.json()
-                            if(response.status >= 300) {
-                                this.errors.custom_amount = json.custom_amount
-                                console.error(json)
-                            }
-                            else{
-                                const url = json['redirect_url']
-                                window.location.href = url;
-                            }
-                        }
-                        ).finally(() => {
-                            this.submitting = false;
-                        })
+                        const {custom_amount = [], ...others} = json.errors || {};
+                        this.errors.custom_amount = custom_amount.join(" ");
+                        this.errors.form = [json.error, ...Object.values(others).flat()].filter(Boolean).join(" ");
+                    } finally {
+                        this.submitting = false;
+                    }
                 }
             }
         }

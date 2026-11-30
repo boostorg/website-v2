@@ -16,6 +16,15 @@ class CharitableDonation(models.Model):
         max_length=255, editable=False, blank=True, default=""
     )
     uuid = models.UUIDField(default=uuid4)
+    giving_for_org = models.BooleanField(
+        default=False, help_text="Donated on behalf of a organization"
+    )
+    subscribe_mailing = models.BooleanField(
+        default=False,
+    )
+    donor_opt_out = models.BooleanField(
+        default=False, help_text="Do not display this donation publicly."
+    )
 
     def __str__(self):
         return (
@@ -37,4 +46,7 @@ class CharitableDonation(models.Model):
         FieldPanel("stripe_payment_id", read_only=True),
         FieldPanel("corporation_name", read_only=True),
         FieldPanel("uuid", read_only=True),
+        FieldPanel("giving_for_org", read_only=True),
+        FieldPanel("subscribe_mailing", read_only=True),
+        FieldPanel("donor_opt_out", read_only=True),
     ]

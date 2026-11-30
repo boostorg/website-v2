@@ -37,6 +37,8 @@ from django.utils.html import strip_tags
 from django.utils.text import Truncator, slugify
 from django.utils.timezone import localtime, now
 
+from stripe import StripeError
+
 from modelcluster.contrib.taggit import ClusterTaggableManager
 
 from waffle import flag_is_active
@@ -796,18 +798,25 @@ class DonationPage(BasePage):
         return ctx
 
     def serve(self, request):
-        context = self.get_context(request)
 
         if request.method == "POST":
             form = DonationForm(request.POST)
             if form.is_valid():
-                order = form.save()
+                try:
+                    order = form.save()
+                except StripeError as e:
+                    response = JsonResponse({"errors": {"stripe_error": str(e)}})
+                    response.status_code = e.http_status
+                    return response
                 donation = CharitableDonation.objects.create(
                     donation_name=f"{order.get("first_name")} {order.get("last_name")}",
                     email=order.get("email"),
                     amount=order.get("amount"),
                     stripe_payment_id=order.get("payment_intent_id"),
                     corporation_name=order.get("organization"),
+                    giving_for_org=order.get("giving_for_org"),
+                    subscribe_mailing=order.get("subscribe_mailing"),
+                    donor_opt_out=order.get("donor_opt_out"),
                 )
 
                 card_last_4 = order.get("card4")
@@ -824,10 +833,11 @@ class DonationPage(BasePage):
                     }
                 )
             else:
-                response = JsonResponse(form.errors)
+                response = JsonResponse({"errors": form.errors})
                 response.status_code = 400
                 return response
 
+        context = self.get_context(request)
         return render(
             request,
             self.get_template(request),
