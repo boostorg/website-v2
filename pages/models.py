@@ -15,6 +15,7 @@ from wagtail.fields import StreamField
 from wagtail.search import index
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db.models import (
     ExpressionWrapper,
@@ -771,6 +772,27 @@ class DonationPage(BasePage):
         ctx["donation_form"] = DonationForm()
         ctx["public_key"] = settings.STRIPE_PUBLIC_KEY
 
+        try:
+            ctx["donation_prices"], ctx["default_donation_price"] = (
+                self.get_donation_prices()
+            )  # cached 5 min
+        except StripeError:
+            logger.exception(
+                "donation_prices_unavailable", product=self.donation_product_id
+            )
+            ctx["donation_prices"], ctx["default_donation_price"] = [], None
+
+        return ctx
+
+    def get_donation_prices(self):
+        PRICES_KEY = "donation_prices"
+        DEFAULT_PRICE_KEY = "default_donation_price"
+
+        if (donation_prices := cache.get(PRICES_KEY)) and (
+            default_price := cache.get(DEFAULT_PRICE_KEY)
+        ):
+            return donation_prices, default_price
+
         def cmp(a, b):
             """
             Comparison function. Handle null case, and returns class -1, 0, 1. Null is always treated as max value
@@ -788,14 +810,16 @@ class DonationPage(BasePage):
             else:
                 return (int(a_val) > int(b_val)) - (int(a_val) < int(b_val))
 
-        ctx["donation_prices"] = sorted(
+        donation_prices = sorted(
             get_prices_for_product(self.donation_product_id).to_dict().get("data"),
             key=cmp_to_key(cmp),
         )
-        ctx["default_donation_price"] = get_default_price_for_product(
-            self.donation_product_id
-        )
-        return ctx
+        default_price = get_default_price_for_product(self.donation_product_id)
+
+        cache.set(PRICES_KEY, donation_prices, 300)
+        cache.set(DEFAULT_PRICE_KEY, default_price, 300)
+
+        return donation_prices, default_price
 
     def serve(self, request):
 
