@@ -17,7 +17,7 @@ class LinkValue(StructValue):
         external_url = self.get("link")
         page = self.get("page")
         href = self.get("href")
-        return external_url or href or page.url
+        return external_url or href or (page.url if page else "")
 
 
 class LinkBlock(StructBlock):
