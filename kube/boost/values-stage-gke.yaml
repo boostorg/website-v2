@@ -255,6 +255,17 @@ Env:
     value: "true"
   - name: WAGTAILADMIN_BASE_URL
     value: https://www.stage.boost.org
+  # stripe settings from secrets
+  - name: STRIPE_PRIVATE_KEY
+    valueFrom:
+      secretKeyRef:
+        name: stripe
+        key: stripe_private_key
+  - name: STRIPE_PUBLIC_KEY
+    valueFrom:
+      secretKeyRef:
+        name: stripe
+        key: stripe_public_key
 
 # robots.txt is served by the nginx pod (see configmap-robots.yaml).
 robotsTxt: |

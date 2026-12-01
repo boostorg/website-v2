@@ -224,6 +224,17 @@ Env:
       secretKeyRef:
         name: algolia
         key: algolia_analytics_api_key
+  # stripe settings from secrets
+  - name: STRIPE_PRIVATE_KEY
+    valueFrom:
+      secretKeyRef:
+        name: stripe
+        key: stripe_private_key
+  - name: STRIPE_PUBLIC_KEY
+    valueFrom:
+      secretKeyRef:
+        name: stripe
+        key: stripe_public_key
   # Static content cache timeout
   - name: STATIC_CACHE_TIMEOUT
     value: "60"
