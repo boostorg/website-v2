@@ -63,9 +63,6 @@ class ButtonBlock(LinkBlock):
     """
 
     label = CharBlock()
-    page = PageChooserBlock(required=False)
-    link = URLBlock(required=False)
-    href = CharBlock(required=False)
     style = ChoiceBlock(
         choices=ButonStyleChoices.choices, default=ButonStyleChoices.PRIMARY
     )
