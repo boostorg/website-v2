@@ -20,7 +20,7 @@ from wagtail.contrib.settings.models import (
 from wagtail.fields import RichTextField, StreamField
 
 from core.managers import PopularSearchTermManager, RenderedContentManager
-from core.blocks import ButtonBlock
+from core.blocks import ButtonBlock, LinkBlock
 from libraries.path_matcher import PathMatchResult
 from libraries.path_matcher.utils import get_path_match_from_chain
 from versions.models import Version
@@ -224,40 +224,16 @@ class HomepageSettings(BaseGenericSetting):
 
 
 @register_setting
-class LegalPageSettings(BaseGenericSetting):
-    """Configurable selection for Privacy Policy and Terms of Use Pages on a site wide configuration"""
+class FooterSettings(BaseGenericSetting):
+    """
+    Configurable Streamfield of links for the site footer.
+    """
 
-    terms_of_use_page = models.ForeignKey(
-        "pages.LegalPage",
-        null=True,
+    links = StreamField(
+        [("link", LinkBlock())],
         blank=True,
-        on_delete=models.SET_NULL,
-        related_name="+",
-        help_text=(
-            "Legal Page that presents the Terms of Use for the site. Used on sign up"
-            " and in the footer on every page."
-        ),
-    )
-
-    privacy_policy_page = models.ForeignKey(
-        "pages.LegalPage",
         null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="+",
-        help_text=(
-            "Legal Page that presents the Privacy Policy for the site. Used in"
-            " the footer on every page."
-        ),
     )
-
-    panels = [
-        "terms_of_use_page",
-        "privacy_policy_page",
-    ]
-
-    class Meta:
-        verbose_name = "LegalPage Settings"
 
 
 class PopularSearchTerm(models.Model):
