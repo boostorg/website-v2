@@ -20,7 +20,7 @@ from wagtail.contrib.settings.models import (
 from wagtail.fields import RichTextField, StreamField
 
 from core.managers import PopularSearchTermManager, RenderedContentManager
-from core.blocks import ButtonBlock
+from core.blocks import ButtonBlock, LinkBlock
 from libraries.path_matcher import PathMatchResult
 from libraries.path_matcher.utils import get_path_match_from_chain
 from versions.models import Version
@@ -258,6 +258,19 @@ class LegalPageSettings(BaseGenericSetting):
 
     class Meta:
         verbose_name = "LegalPage Settings"
+
+
+@register_setting
+class FooterSettings(BaseGenericSetting):
+    """
+    Configurable Streamfield of links for the site footer.
+    """
+
+    links = StreamField(
+        [("link", LinkBlock())],
+        blank=True,
+        null=True,
+    )
 
 
 class PopularSearchTerm(models.Model):

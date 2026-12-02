@@ -11,7 +11,7 @@ import stripe
 from django.core.cache import cache
 from waffle.testutils import override_flag
 
-from core.blocks import ButtonBlock, ButtonValue
+from core.blocks import ButtonBlock, LinkValue
 from donations.models import CharitableDonation
 from pages.models import DonationPage
 
@@ -269,4 +269,4 @@ def test_page_survives_stripe_outage(client, donation_page, stripe_client):
     ],
 )
 def test_button_value_url(value, expected):
-    assert ButtonValue(ButtonBlock(), value).url() == expected
+    assert LinkValue(ButtonBlock(), value).url() == expected
