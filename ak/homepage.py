@@ -103,8 +103,23 @@ def build_community_posts(limit=5, request=None):
 
     Returns just the list of post dicts; the surrounding card chrome
     (heading, CTA, variant, theme) lives in the template. Uses
-    `Entry.ranked()` (popularity-ordered), not chronological.
+    `Entry.ranked()` (popularity-ordered), not chronological for all posts other than the first.
+    The newest chronological post is always presented first.
     """
+    latest_entry = (
+        (
+            PostPage.objects.order_by("-first_published_at").select_related(
+                "owner", "owner__displayed_profile_role_library"
+            )
+            # Badges per card, and the author's routing keys for the profile link.
+            .prefetch_related(
+                active_badges_prefetch("owner__badges"),
+                "owner__profile_routing_keys",
+            )
+        )
+        .live()
+        .first()
+    )
     popular_entries = (
         PostPage.objects.ranked()
         .select_related("owner", "owner__displayed_profile_role_library")
@@ -113,9 +128,12 @@ def build_community_posts(limit=5, request=None):
             active_badges_prefetch("owner__badges"),
             "owner__profile_routing_keys",
         )
-        .live()[:limit]
+        .exclude(pk=latest_entry.pk)
+        .live()[: (limit - 1)]
     )
-    return [entry.to_v3_post_card_dict() for entry in popular_entries]
+    return [
+        entry.to_v3_post_card_dict() for entry in [latest_entry] + list(popular_entries)
+    ]
 
 
 def build_join_developers_links():

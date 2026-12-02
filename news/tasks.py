@@ -271,8 +271,12 @@ def set_thumbnail_for_video_entry(pk: int):
 
 @app.task
 def sync_post_views_from_plausible():
-    """Sync per-post page view counts from Plausible into Entry.page_views."""
-    from news.plausible import fetch_post_views, update_page_views
+    """Sync per-post page view counts from Plausible into Entry.page_views and PostPage.page_views."""
+    from news.plausible import (
+        fetch_post_views,
+        update_page_views,
+        update_post_page_views,
+    )
 
     try:
         slug_views = fetch_post_views()
@@ -285,7 +289,8 @@ def sync_post_views_from_plausible():
         return
 
     updated = update_page_views(slug_views)
-    logger.info("sync_post_views.done", updated=updated)
+    updated_pages = update_post_page_views(slug_views)
+    logger.info("sync_post_views.done", updated=updated, updated_pages=updated_pages)
 
 
 # These tasks emulate the functionality of setting the summmary, but for PostPages instead of Entry.
