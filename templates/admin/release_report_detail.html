@@ -52,7 +52,7 @@ ul.slack-channels li div a:hover,
 #search_stats_map {
   border-radius: 8px;
 }
-.pdf-page > div {
+.pdf-page > .page-content {
   border-radius: var(--border-radius-xl);
   border: 1px solid var(--color-stroke-weak);
   background: var(--color-surface-weak);
@@ -95,9 +95,8 @@ ul.slack-channels li div a:hover,
   {% with bg_color="" %}
     <div class="background-color">
       <div>
-        <div class="pdf-page grid grid-cols-2 gap-x-4 items-center justify-items-center {{ bg_color }}"
-             style="">
-          <div class="flex flex-col h-full justify-between">
+        <div class="pdf-page grid grid-cols-2 gap-x-4 items-center justify-items-center {{ bg_color }}">
+          <div class="page-content flex flex-col h-full justify-between">
             <div class="flex flex-col gap-y-2">
               <h1 class="flex mb-0">
                 <img class="mt-[3px]"
@@ -109,7 +108,7 @@ ul.slack-channels li div a:hover,
               <div class="flex gap-x-12 link-icons my-4 text-2xl justify-between">
                 {% include "includes/_social_icon_links.html" %}
               </div>
-              <div class="mb-2" class="font-bold">{% firstof version.release_date today %}</div>
+              <div class="mb-2 font-bold">{% firstof version.release_date today %}</div>
               <div><span class="font-bold">{{ commit_count|intcomma }}</span> commit{{ commit_count|pluralize }} up through {{ report_configuration.display_name }}</div>
               <div><span class="font-bold">{{ lines_added|intcomma }}</span> line{{ lines_added|pluralize }} added, <span class="font-bold">{{ lines_removed|intcomma }}</span> line{{ lines_removed|pluralize }} removed</div>
               <div><span class="font-bold">{{ version_commit_count|intcomma }}</span> new commit{{ version_commit_count|pluralize }} in all library repositories</div>
@@ -153,7 +152,7 @@ ul.slack-channels li div a:hover,
               </table>
             {% endif %}
           </div>
-          <div class="flex flex-col h-full justify-between">
+          <div class="page-content flex flex-col h-full justify-between">
             {% if report_configuration.release_report_cover_image and report_configuration.release_report_cover_image.url %}
               <img class="max-h-[60%]"
                    src="{{ report_configuration.release_report_cover_image.url|strip_query_string }}"
@@ -191,11 +190,54 @@ ul.slack-channels li div a:hover,
             {% endif %}
           </div>
         </div>
+        <div class="pdf-page">
+          <div class="flex flex-col w-full">
+            <div class="grid grid-cols-3 gap-x-4">
+              <div class="col-span-1">
+                <h2>Contents</h2>
+              </div>
+              <div class="col-span-2">
+                <ul>
+                  <li>
+                    <h3><a href="#fiscal_committee_page"><span>00</span> From the Fiscal Sponsorship Committee</a></h3>
+                  </li>
+                  <hr>
+                  <li>
+                    <h3><span>01</span> Code Activity</h3>
+                    <ul>
+                      <li><a href="#git-activity">Git activity for this release</a></li>
+                    </ul>
+                  </li>
+                  <hr>
+                  <li>
+                    <h3><span>02</span> Community</h3>
+                    <ul>
+                      <li><a href="#mailing-list-page">Mailing List</a></li>
+                      <li><a href="#mailing-list-new-subscribers">Mailing List New Subscribers</a></li>
+                      <li><a href="#mailing-list-top-200">Mailing List Top 200 Most Frequently Used Words</a></li>
+                      <li><a href="#slack-channels">Slack Channels</a></li>
+                      <li><a href="#slack-activity">Slack channel activity</a></li>
+                    </ul>
+                  </li>
+                  <hr>
+                  <li>
+                    <h3><span>03</span> Libraries</h3>
+                    <ul>
+                      <li><a href="#library-page">Library pages</a></li>
+                      <li><a href="#core-library-page">Other Updated Libraries</a></li>
+                      <li><a href="#non-updated-libraries-page">Stable Libraries</a></li>
+                    </ul>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
         {% if report_configuration.sponsor_message %}
           <div id="fiscal_committee_page"
                class="pdf-page !p-8 {{ bg_color }} relative">
             <h2 class="mt-0">From the Fiscal Sponsorship Committee</h2>
-            <div class="flex flex-col w-full h-[85%] sponsor-message relative">
+            <div class="page-content flex flex-col w-full h-[85%] sponsor-message relative">
               <svg class="absolute overflow-visible pointer-events-none z-10"
                    version="1.1"
                    id="bubble_background"
@@ -217,8 +259,8 @@ ul.slack-channels li div a:hover,
           </div>
         {% endif %}
         <div class="flex flex-col pdf-page items-center justify-items-center {{ bg_color }}"
-             style="">
-          <div class="w-full">
+             id="git-activity">
+          <div class="page-content w-full">
             <div class="flex flex-col mb-4 w-full">
               <h2 class="mx-auto my-1">Git activity for this release</h2>
               <div class="mx-auto"><span class="font-bold">{{ version_commit_count|intcomma }}</span> Commit{{ version_commit_count|pluralize }} Across <span class="font-bold">{{ library_count }}</span> Repositories</div>
@@ -257,8 +299,8 @@ ul.slack-channels li div a:hover,
             </div>
           </div>
         </div>
-        <div class="pdf-page flex {{ bg_color }}" style="">
-          <div class="flex gap-x-8 w-full">
+        <div class="pdf-page flex {{ bg_color }}" id="mailing-list-page">
+          <div class="page-content flex gap-x-8 w-full">
             <div class="px-4">
               <div class="mx-auto mb-6 mt-[4.75rem]">Top Contributors</div>
               <div class="m-auto grid grid-cols-1 gap-2">
@@ -294,15 +336,16 @@ ul.slack-channels li div a:hover,
             </div>
           </div>
         </div>
-        <div class="pdf-page flex {{ bg_color }}" style="">
-          <div class="flex flex-col h-full mx-auto w-full">
+        <div class="pdf-page flex {{ bg_color }}"
+             id="mailing-list-new-subscribers">
+          <div class="page-content flex flex-col h-full mx-auto w-full">
             <h2 class="mx-auto mb-10">Mailing List New Subscribers</h2>
             <div class="text-center my-2">Mailing list new subscribers from from {{ prior_version.release_date }} to {% firstof version.release_date today %} on the Boost Developers mailing list.</div>
             <div id="subscriptions_stats"></div>
           </div>
         </div>
-        <div class="pdf-page flex {{ bg_color }}" style="">
-          <div class="flex flex-col h-full mx-auto w-full">
+        <div class="pdf-page flex {{ bg_color }}" id="mailing-list-top-200">
+          <div class="page-content flex flex-col h-full mx-auto w-full">
             <h2 class="mx-auto mb-10">Mailing List Top 200 Most Frequently Used Words</h2>
             <div class="flex flex-col flex-wrap gap-x-4 gap-y-1 text-xs h-5/6">
               {% for word in mailinglist_wordcloud_frequencies %}
@@ -312,8 +355,8 @@ ul.slack-channels li div a:hover,
           </div>
         </div>
         {% if mailinglist_wordcloud_base64 %}
-          <div class="pdf-page flex {{ bg_color }}" style="">
-            <div class="flex flex-col mx-auto">
+          <div class="pdf-page flex {{ bg_color }}">
+            <div class="page-content flex flex-col mx-auto">
               <h2 class="mx-auto mb-10">Mailing List Word Cloud</h2>
               <div class="flex mx-auto">
                 <img src="data:image/png;base64,{{ mailinglist_wordcloud_base64 }}"
@@ -326,8 +369,8 @@ ul.slack-channels li div a:hover,
         {% if slack %}
           {% for slack_channel_group in slack_channels %}
             <div class="pdf-page flex items-center justify-items-center {{ bg_color }}"
-                 style="">
-              <div class="flex flex-col h-full mx-auto w-full">
+                 {% if forloop.first %}id="slack-channels"{% endif %}>
+              <div class="page-content flex flex-col h-full mx-auto w-full">
                 {% if forloop.first %}
                   <h2 class="mx-auto">Slack Channels</h2>
                 {% endif %}
@@ -345,8 +388,9 @@ ul.slack-channels li div a:hover,
             </div>
           {% endfor %}
           {% for slack_group in slack %}
-            <div class="pdf-page flex justify-items-center {{ bg_color }}"  style="">
-              <div class="flex flex-col mx-auto w-full">
+            <div class="pdf-page flex justify-items-center {{ bg_color }}"
+                 {% if forloop.first %}id="slack-activity"{% endif %}>
+              <div class="page-content flex flex-col mx-auto w-full">
                 <div class="flex gap-x-[6rem]">
                   {% for slack_item in slack_group %}
                     <div class="flex flex-col mx-auto gap-y-2 w-96">
@@ -388,9 +432,9 @@ ul.slack-channels li div a:hover,
           {% endfor %}
         {% endif %}
         {% if search_wordcloud_base64 %}
-          <div class="pdf-page flex flex-col {{ bg_color }}" style="">
+          <div class="pdf-page flex flex-col {{ bg_color }}">
             <h2 class="mx-auto mb-10">Website Searches</h2>
-            <div class="flex flex-col mx-auto">
+            <div class="page-content flex flex-col mx-auto">
               <div class="flex flex-row w-full h-1/2 p-4">
                 <div id="search_stats_map" class="w-1/2"></div>
                 <div class="w-1/2">
@@ -418,8 +462,9 @@ ul.slack-channels li div a:hover,
         {% endif %}
         {# 1. Flagship libraries that were updated: one library per page #}
         {% for item in flagship_library_data %}
-          <div class="pdf-page flex flex-col {{ bg_color }}" style="">
-            <div class="w-full p-4 h-full">
+          <div class="pdf-page flex flex-col {{ bg_color }}"
+               {% if forloop.first %}id="library-page"{% endif %}>
+            <div class="page-content w-full p-4 h-full">
               <div class="grid grid-cols-3 gap-x-8 gap-y-4"
                    id="library-{{ item.library.display_name }}">
                 <div class="col-span-3 flex flex-col gap-y-4">
@@ -487,9 +532,10 @@ ul.slack-channels li div a:hover,
         {% endfor %}
         {# 2. Core libraries that were updated: two per page #}
         {% for batch in batched_core_library_data %}
-          <div class="pdf-page flex flex-col {{ bg_color }}">
+          <div class="pdf-page flex flex-col {{ bg_color }}"
+               {% if forloop.first %}id="core-library-page"{% endif %}>
             {% for item in batch %}
-              <div class="grid grid-cols-3 gap-x-8 w-full p-4 {% if batch|length > 1 %}h-1/2 {% if forloop.counter > 1 %}my-2{% endif %}{% endif %}" id="library-{{ item.library.display_name }}">
+              <div class="page-content grid grid-cols-3 gap-x-8 w-full p-4 {% if batch|length > 1 %}h-1/2 {% if forloop.counter > 1 %}my-2{% endif %}{% endif %}" id="library-{{ item.library.display_name }}">
                 <div class="col-span-2 flex flex-col gap-y-4">
                   <div class="flex flex-col gap-y-4">
                     <h2 class="text-orange mb-1 mt-0">{{ item.library.display_name }}</h2>
@@ -557,8 +603,8 @@ ul.slack-channels li div a:hover,
         {% endfor %}
         {# 3. Other updated libraries: compact table rows, batched across pages #}
         {% for page_batch in batched_other_updated %}
-          <div class="pdf-page {{ bg_color }}" style="">
-            <div>
+          <div class="pdf-page {{ bg_color }}">
+            <div class="page-content">
               {% if forloop.first %}<h2 class="mx-auto">Other Updated Libraries</h2>{% endif %}
               <table class="w-full">
                 {% for item in page_batch %}
@@ -571,8 +617,8 @@ ul.slack-channels li div a:hover,
         {# 4. Not-updated libraries: listed on a single page, grouped by tier #}
         {% if not_updated_by_tier.flagship or not_updated_by_tier.core or not_updated_by_tier.other %}
           <div class="pdf-page flex items-center justify-items-center {{ bg_color }}"
-               style="">
-            <div class="flex flex-col h-full mx-auto w-full">
+               id="non-updated-libraries-page">
+            <div class="page-content flex flex-col h-full mx-auto w-full">
               <h2 class="mx-auto">Libraries Not Updated</h2>
               <ul id="library_index"
                   class="flex flex-col flex-wrap gap-x-4 gap-y-2 text-xs h-5/6">
