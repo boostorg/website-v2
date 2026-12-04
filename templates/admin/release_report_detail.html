@@ -190,45 +190,36 @@ ul.slack-channels li div a:hover,
             {% endif %}
           </div>
         </div>
-        <div class="pdf-page">
+        <div class="pdf-page" id="table-of-contents">
           <div class="flex flex-col w-full">
             <div class="grid grid-cols-3 gap-x-4">
               <div class="col-span-1">
                 <h2>Contents</h2>
               </div>
-              <div class="col-span-2">
-                <ul>
-                  <li>
-                    <h3><a href="#fiscal_committee_page"><span>00</span> From the Fiscal Sponsorship Committee</a></h3>
-                  </li>
-                  <hr>
-                  <li>
-                    <h3><span>01</span> Code Activity</h3>
-                    <ul>
-                      <li><a href="#git-activity">Git activity for this release</a></li>
-                    </ul>
-                  </li>
-                  <hr>
-                  <li>
-                    <h3><span>02</span> Community</h3>
-                    <ul>
-                      <li><a href="#mailing-list-page">Mailing List</a></li>
-                      <li><a href="#mailing-list-new-subscribers">Mailing List New Subscribers</a></li>
-                      <li><a href="#mailing-list-top-200">Mailing List Top 200 Most Frequently Used Words</a></li>
-                      <li><a href="#slack-channels">Slack Channels</a></li>
-                      <li><a href="#slack-activity">Slack channel activity</a></li>
-                    </ul>
-                  </li>
-                  <hr>
-                  <li>
-                    <h3><span>03</span> Libraries</h3>
-                    <ul>
-                      <li><a href="#library-page">Library pages</a></li>
-                      <li><a href="#core-library-page">Other Updated Libraries</a></li>
-                      <li><a href="#non-updated-libraries-page">Stable Libraries</a></li>
-                    </ul>
-                  </li>
-                </ul>
+              <div class="col-span-2 gap-x-4">
+                <div class="grid grid-cols-2 grid-cols-[auto_1fr] gap-x-4">
+                  {% for row in table_of_contents %}
+                    <h3>{{ forloop.counter0 }}</h3>
+                    <h3>
+                      <a class="grid grid-col-2 grid-cols-[1fr_auto] gap-x-2 toc-link"
+                         {% if row.href %} href="{{ row.href }}" {% endif %}>
+                        <div>{{ row.heading }}</div>
+                        {% if row.href %}
+                          <div class="toc-page-number"></div>
+                        {% endif %}
+                      </a>
+                    </h3>
+                    {% for sub in row.subheadings %}
+                      <a class="col-start-2 grid grid-col-3 grid-cols-[auto_1fr_auto] gap-x-4 items-center toc-link"
+                         href="{{ sub.href }}">
+                        <div>{{ sub.heading }}</div>
+                        <hr />
+                        <div class="toc-page-number"></div>
+                      </a>
+                    {% endfor %}
+                    <hr class="col-span-full" />
+                  {% endfor %}
+                </div>
               </div>
             </div>
           </div>
@@ -940,6 +931,29 @@ ul.slack-channels li div a:hover,
           }
         })
       }
+
+      const setPageNumber = () => {
+        const toc = document.querySelector("#table-of-contents");
+        const pages = document.querySelectorAll(".pdf-page");
+        const idtoPageNumberMap = {};
+        pages.forEach((page, index) => {
+          if(page.id) {
+            idtoPageNumberMap[page.id] = index + 1;
+          }
+        })
+
+        const tocLinks = toc.querySelectorAll(".toc-link");
+        tocLinks.forEach((link) => {
+          const href = link.getAttribute("href")?.replace("#", "");
+          if(!href) return;
+          const pageNum = idtoPageNumberMap[href];
+          const pageNumSpot = link.querySelector(".toc-page-number");
+          pageNumSpot;
+          if(!pageNumSpot) return;
+          pageNumSpot.textContent = pageNum;
+        })
+      }
+      setPageNumber()
 
       window.addEventListener('DOMContentLoaded', async () => {
         await fitText();
