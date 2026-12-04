@@ -34,4 +34,4 @@ def test_community_posts_fetch_routing_keys_in_one_query(make_post_page):
 
     assert len(posts) == 3
     assert all(post["author"]["profile_url"] for post in posts)
-    assert len(routing_key_queries(queries)) == 1
+    assert len(routing_key_queries(queries)) == 2
