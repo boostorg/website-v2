@@ -608,7 +608,7 @@ ul.slack-channels li div a:hover,
         {% endfor %}
         {# 3. Other updated libraries: compact table rows, batched across pages #}
         {% for page_batch in batched_other_updated %}
-          <div class="pdf-page {{ bg_color }}" id="core-library-page">
+          <div class="pdf-page {{ bg_color }}"{% if forloop.first %} id="core-library-page" {% endif %}>
             <div class="page-content flex flex-col">
               {% if forloop.first %}<h2 class="mx-auto">Other Updated Libraries</h2>{% endif %}
               <table class="w-full">
@@ -792,7 +792,7 @@ ul.slack-channels li div a:hover,
         chart: {
           id: 'subscriptionStats',
           height: 400,
-          width: 800,
+          width: 600,
           type: 'bar',
           foreColor: '#373d3f',
           background: '#ffffff00',
