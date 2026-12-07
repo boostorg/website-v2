@@ -303,7 +303,7 @@ class CreateReportForm(CreateReportFullForm):
                 heading="Code Activity",
                 subheadings=[
                     ContentsTableRow(
-                        heading="Git activity for this release",
+                        heading="Git Activity for this Release",
                         href="#git-activity",
                     )
                 ],
@@ -328,7 +328,7 @@ class CreateReportForm(CreateReportFullForm):
                         href="#slack-channels",
                     ),
                     ContentsTableRow(
-                        heading="Slack channel activity",
+                        heading="Slack Channel Activity",
                         href="#slack-activity",
                     ),
                 ],
@@ -337,7 +337,7 @@ class CreateReportForm(CreateReportFullForm):
                 heading="Libraries",
                 subheadings=[
                     ContentsTableRow(
-                        heading="Library pages",
+                        heading="Library Pages",
                         href="#library-page",
                     ),
                     ContentsTableRow(
