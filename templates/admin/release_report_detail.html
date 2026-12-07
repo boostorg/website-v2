@@ -58,6 +58,13 @@ ul.slack-channels li div a:hover,
   background: var(--color-surface-weak);
   padding: var(--space-card);
 }
+.rounded-image {
+  border-radius: 12px;
+  overflow: hidden;
+}
+.rounded-lg {
+  border-radius: 7px !important;
+}
 .background-color {
   background-color: var(--color-surface-page)
 }
@@ -154,7 +161,7 @@ ul.slack-channels li div a:hover,
           </div>
           <div class="page-content flex flex-col h-full justify-between">
             {% if report_configuration.release_report_cover_image and report_configuration.release_report_cover_image.url %}
-              <img class="max-h-[60%]"
+              <img class="max-h-[60%] rounded-image"
                    src="{{ report_configuration.release_report_cover_image.url|strip_query_string }}"
                    alt="release report cover image" />
             {% endif %}
@@ -332,7 +339,7 @@ ul.slack-channels li div a:hover,
           <div class="page-content flex flex-col h-full mx-auto w-full">
             <h2 class="mx-auto mb-10">Mailing List New Subscribers</h2>
             <div class="text-center my-2">Mailing list new subscribers from from {{ prior_version.release_date }} to {% firstof version.release_date today %} on the Boost Developers mailing list.</div>
-            <div id="subscriptions_stats"></div>
+            <div id="subscriptions_stats" class="mx-auto"></div>
           </div>
         </div>
         <div class="pdf-page flex {{ bg_color }}" id="mailing-list-top-200">
@@ -461,7 +468,7 @@ ul.slack-channels li div a:hover,
                 <div class="col-span-3 flex flex-col gap-y-4">
                   <div class="flex flex-col gap-y-4">
                     {% with item.library.get_hero_art_context as hc %}
-                      {% include "v3/includes/_hero_library.html" with title=item.library.display_name description=item.library.description extra_classes="hero--library" hero_css_vars=hc.library_hero_css_vars hero_image_url=hc.library_hero_image_url_light hero_image_url_mobile=hc.library_hero_image_url_mobile hero_background_image_url=hc.library_hero_background_image_url is_flagship_lib=True fullbleed_fg=True expandable_description=True only %}
+                      {% include "v3/includes/_hero_library.html" with title=item.library.display_name description=item.library.description extra_classes="hero--library rounded-image" hero_css_vars=hc.library_hero_css_vars hero_image_url=hc.library_hero_image_url_light hero_image_url_mobile=hc.library_hero_image_url_mobile hero_background_image_url=hc.library_hero_background_image_url is_flagship_lib=True fullbleed_fg=True expandable_description=True only %}
                     {% endwith %}
                   </div>
                 </div>
@@ -523,8 +530,7 @@ ul.slack-channels li div a:hover,
         {% endfor %}
         {# 2. Core libraries that were updated: two per page #}
         {% for batch in batched_core_library_data %}
-          <div class="pdf-page flex flex-col {{ bg_color }}"
-               {% if forloop.first %}id="core-library-page"{% endif %}>
+          <div class="pdf-page flex flex-col {{ bg_color }}">
             {% for item in batch %}
               <div class="page-content grid grid-cols-3 gap-x-8 w-full p-4 {% if batch|length > 1 %}h-1/2 {% if forloop.counter > 1 %}my-2{% endif %}{% endif %}" id="library-{{ item.library.display_name }}">
                 <div class="col-span-2 flex flex-col gap-y-4">
@@ -595,7 +601,7 @@ ul.slack-channels li div a:hover,
         {# 3. Other updated libraries: compact table rows, batched across pages #}
         {% for page_batch in batched_other_updated %}
           <div class="pdf-page {{ bg_color }}">
-            <div class="page-content">
+            <div class="page-content flex flex-col" {% if forloop.first %}id="core-library-page"{% endif %}>
               {% if forloop.first %}<h2 class="mx-auto">Other Updated Libraries</h2>{% endif %}
               <table class="w-full">
                 {% for item in page_batch %}
@@ -610,7 +616,7 @@ ul.slack-channels li div a:hover,
           <div class="pdf-page flex items-center justify-items-center {{ bg_color }}"
                id="non-updated-libraries-page">
             <div class="page-content flex flex-col h-full mx-auto w-full">
-              <h2 class="mx-auto">Libraries Not Updated</h2>
+              <h2 class="mx-auto">Stable Libraries</h2>
               <ul id="library_index"
                   class="flex flex-col flex-wrap gap-x-4 gap-y-2 text-xs h-5/6">
                 {% if not_updated_by_tier.flagship %}
@@ -778,6 +784,7 @@ ul.slack-channels li div a:hover,
         chart: {
           id: 'subscriptionStats',
           height: 400,
+          width: 800,
           type: 'bar',
           foreColor: '#373d3f',
           background: '#ffffff00',
