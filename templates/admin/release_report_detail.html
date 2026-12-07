@@ -88,6 +88,9 @@ ul.slack-channels li div a:hover,
 .hero-fg {
   height: 100% !important;
 }
+.tc-number {
+  color: var(--color-stroke-brand-accent);
+}
 
   </style>
 {% endblock css %}
@@ -204,9 +207,12 @@ ul.slack-channels li div a:hover,
                 <h2>Contents</h2>
               </div>
               <div class="col-span-2 gap-x-4">
-                <div class="grid grid-cols-2 grid-cols-[auto_1fr] gap-x-4">
+                <div class="grid grid-cols-2 grid-cols-[auto_1fr] gap-x-4 gap-y-2">
                   {% for row in table_of_contents %}
-                    <h3>{{ forloop.counter0 }}</h3>
+                    <h3 class="tc-number">
+                        {{ forloop.counter0|stringformat:"02d" }}
+
+                    </h3>
                     <h3>
                       <a class="grid grid-col-2 grid-cols-[1fr_auto] gap-x-2 toc-link"
                          {% if row.href %} href="{{ row.href }}" {% endif %}>
@@ -224,7 +230,9 @@ ul.slack-channels li div a:hover,
                         <div class="toc-page-number"></div>
                       </a>
                     {% endfor %}
+                    {% if not forloop.last %}
                     <hr class="col-span-full" />
+                    {% endif %}
                   {% endfor %}
                 </div>
               </div>
@@ -600,8 +608,8 @@ ul.slack-channels li div a:hover,
         {% endfor %}
         {# 3. Other updated libraries: compact table rows, batched across pages #}
         {% for page_batch in batched_other_updated %}
-          <div class="pdf-page {{ bg_color }}">
-            <div class="page-content flex flex-col" {% if forloop.first %}id="core-library-page"{% endif %}>
+          <div class="pdf-page {{ bg_color }}" id="core-library-page">
+            <div class="page-content flex flex-col">
               {% if forloop.first %}<h2 class="mx-auto">Other Updated Libraries</h2>{% endif %}
               <table class="w-full">
                 {% for item in page_batch %}
