@@ -186,7 +186,7 @@
 }
 
 .donation_page th,
-td {
+.donation_page td {
     padding: var(--space-default);
     border: 1px solid var(--color-stroke-weak);
     text-align: start;

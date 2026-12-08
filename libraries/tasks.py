@@ -464,7 +464,7 @@ def generate_release_report_pdf(
             browser = p.chromium.launch(
                 headless=True, executable_path="/usr/bin/chromium"
             )
-            page = browser.new_page()
+            page = browser.new_page(viewport={"width": 720, "height": 960})
             page.set_content(html, wait_until="networkidle")
 
             # wait for fonts to be ready

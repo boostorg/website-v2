@@ -1,5 +1,7 @@
 from structlog import get_logger
 from datetime import date
+from dataclasses import dataclass, field
+from typing import Iterable
 
 from django import forms
 from django.template.loader import render_to_string
@@ -284,6 +286,74 @@ class CreateReportForm(CreateReportFullForm):
         report_configuration = self.cleaned_data["report_configuration"]
         return f"release-report-{lib_string}-{report_configuration.version}"
 
+    def _get_table_of_contents(self):
+        @dataclass
+        class ContentsTableRow:
+            heading: str
+            href: str = ""
+            subheadings: "Iterable[ContentsTableRow]" = field(default_factory=list)
+
+        # Definitions for the Table of contents
+        table_of_contents = [
+            ContentsTableRow(
+                heading="From the Fiscal Sponsorship Committee",
+                href="#fiscal_committee_page",
+            ),
+            ContentsTableRow(
+                heading="Code Activity",
+                subheadings=[
+                    ContentsTableRow(
+                        heading="Git Activity for this Release",
+                        href="#git-activity",
+                    )
+                ],
+            ),
+            ContentsTableRow(
+                heading="Community",
+                subheadings=[
+                    ContentsTableRow(
+                        heading="Mailing List",
+                        href="#mailing-list-page",
+                    ),
+                    ContentsTableRow(
+                        heading="Mailing List New Subscribers",
+                        href="#mailing-list-new-subscribers",
+                    ),
+                    ContentsTableRow(
+                        heading="Mailing List Top 200 Most Frequently Used Words",
+                        href="#mailing-list-top-200",
+                    ),
+                    ContentsTableRow(
+                        heading="Slack Channels",
+                        href="#slack-channels",
+                    ),
+                    ContentsTableRow(
+                        heading="Slack Channel Activity",
+                        href="#slack-activity",
+                    ),
+                ],
+            ),
+            ContentsTableRow(
+                heading="Libraries",
+                subheadings=[
+                    ContentsTableRow(
+                        heading="Library Pages",
+                        href="#library-page",
+                    ),
+                    ContentsTableRow(
+                        heading="Other Updated Libraries",
+                        href="#core-library-page",
+                    ),
+                    ContentsTableRow(
+                        heading="Stable Libraries",
+                        href="#non-updated-libraries-page",
+                    ),
+                ],
+            ),
+        ]
+
+        return table_of_contents
+
     def get_stats(self, base_uri: str = None):
         report_configuration = self.cleaned_data["report_configuration"]
         committee_members = report_configuration.financial_committee_members.all()
@@ -384,6 +454,7 @@ class CreateReportForm(CreateReportFullForm):
             search_wordcloud_task.get()
         )
         global_contributors_new_count = new_contributors_count_task.get()
+        table_of_contents = self._get_table_of_contents()
 
         return {
             "committee_members": committee_members,
@@ -426,6 +497,7 @@ class CreateReportForm(CreateReportFullForm):
             "contribution_box_graph": git_graph_data,
             "slack_channels": get_slack_channels(),
             "slack": slack_stats,
+            "table_of_contents": table_of_contents,
         }
 
     def generate_context(
@@ -508,6 +580,7 @@ class CreateReportForm(CreateReportFullForm):
 
         git_graph_data = get_git_graph_data(prior_version, version)
         download = get_download_links(version, base_uri)
+        table_of_contents = self._get_table_of_contents()
 
         return {
             "committee_members": committee_members,
@@ -550,6 +623,7 @@ class CreateReportForm(CreateReportFullForm):
             "contribution_box_graph": git_graph_data,
             "slack_channels": get_slack_channels(),
             "slack": slack_stats,
+            "table_of_contents": table_of_contents,
         }
 
     def render_with_stats(self, stats_results, base_uri=None):
