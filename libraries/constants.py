@@ -486,9 +486,9 @@ LIBRARY_HERO_ART = {
         "background": "img/v3/library-heros/int128-background.webp",
         "illustration": "img/v3/library-heros/int128.webp",
         "mobile_background": {
-            "size": "175.1% auto",
+            "size": "160% auto",
             "position": {"x": "right", "y": "bottom"},
-            "sky": {"top": "#7195ab", "mid": "#7195ab", "bottom": "#7195ab"},
+            "sky": {"top": "#7599ae", "mid": "#7599ae", "bottom": "#7599ae"},
             "fade": {"hold": 55, "clear": 70},
         },
     },
