@@ -482,6 +482,16 @@ LIBRARY_HERO_ART = {
         "background": "img/v3/library-heros/hash2-background.webp",
         "illustration": "img/v3/library-heros/hash2.webp",
     },
+    "int128": {
+        "background": "img/v3/library-heros/int128-background.webp",
+        "illustration": "img/v3/library-heros/int128.webp",
+        "mobile_background": {
+            "size": "175.1% auto",
+            "position": {"x": "right", "y": "bottom"},
+            "sky": {"top": "#7195ab", "mid": "#7195ab", "bottom": "#7195ab"},
+            "fade": {"hold": 55, "clear": 70},
+        },
+    },
     "json": {
         "background": "img/v3/library-heros/json-background.webp",
         "illustration": "img/v3/library-heros/json.webp",
