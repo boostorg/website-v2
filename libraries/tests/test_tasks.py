@@ -221,8 +221,7 @@ def test_update_authors_and_maintainers_backfills_only_library_sources(
     mock_signature.assert_called_once_with(
         "users.tasks.recompute_displayed_profile_roles"
     )
-    mock_signature.return_value.apply.assert_called_once_with()
-    mock_signature.return_value.apply.return_value.get.assert_called_once_with()
+    mock_signature.return_value.apply.assert_called_once_with(throw=True)
     mock_signature.return_value.apply_async.assert_not_called()
 
     backfills = [
@@ -251,8 +250,7 @@ def test_update_commits_does_not_backfill(mock_call, _mock_updater, mock_signatu
     ]
     # Same eager-and-waited requirement as update_authors_and_maintainers: the
     # release pipeline's "Backfilling achievements" step runs right after this.
-    mock_signature.return_value.apply.assert_called_once_with()
-    mock_signature.return_value.apply.return_value.get.assert_called_once_with()
+    mock_signature.return_value.apply.assert_called_once_with(throw=True)
     mock_signature.return_value.apply_async.assert_not_called()
 
 
