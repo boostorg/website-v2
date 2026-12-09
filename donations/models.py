@@ -58,7 +58,7 @@ class PopupViewSet(SnippetViewSet):
 
 
 class PopupViewCount(models.Model):
-    url = models.URLField()
+    url = models.URLField(max_length=1024, unique=True)
     count = models.PositiveBigIntegerField()
 
     panels = [

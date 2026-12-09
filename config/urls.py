@@ -47,6 +47,7 @@ from donations.api import (
     CountPopupView,
     CountPopupDismissView,
 )
+from donations.views import GetTokenView
 from marketing.views import PlausibleRedirectView
 from libraries.api import LibrarySearchView
 from libraries.views import (
@@ -210,6 +211,11 @@ urlpatterns = (
             "api/v1/count-dismiss/",
             CountPopupDismissView.as_view(),
             name="count_dismiss",
+        ),
+        path(
+            "api/v1/get-token/",
+            GetTokenView.as_view(),
+            name="get_token",
         ),
         path("api/v1/", include(router.urls)),
         path("200", OKView.as_view(), name="ok"),
