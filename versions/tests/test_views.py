@@ -108,9 +108,11 @@ def test_release_hero_context_uses_release_specific_art(name):
     assert "release-1.93-foreground.webp" in ctx["hero_image_url"]
     assert "release-1.93-foreground-mobile.webp" in ctx["hero_image_url_mobile"]
     assert "release-1.93-background.webp" in ctx["hero_background_image_url"]
+    assert ctx["hero_extra_classes"] == "hero--release hero--release-fade"
 
     ctx = release_hero_context(Version(name="boost-1.92.0"))
     assert "releases-page/release-foreground.png" in ctx["hero_image_url"]
+    assert ctx["hero_extra_classes"] == "hero--release"
 
 
 def _hero_html(**extra):

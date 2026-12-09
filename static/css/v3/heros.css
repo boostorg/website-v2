@@ -146,9 +146,28 @@
    Without it the title sits on the sky at about 1.8:1 in both themes, under the
    3.0:1 large-text minimum. White was chosen for the look. The fix is to darken
    the scene rather than to re-colour the type, so do not swap the title colour
-   here; the shared `.hero--with-bg-and-image` rule keeps it white on purpose. */
-.hero--release.hero--with-background-image::before {
+   here; the shared `.hero--with-bg-and-image` rule keeps it white on purpose.
+   Art with a light floor under the title (1.93) opts back in with
+   `hero--release-fade` from 768 up; phones keep the title over its own dark sky. */
+.hero--release:not(.hero--release-fade).hero--with-background-image::before {
   background: none;
+}
+
+@media (max-width: 767px) {
+  .hero--release.hero--with-background-image::before {
+    background: none;
+  }
+
+  /* Faded art gets home's top fade instead. The opaque phone scene covers
+     ::before, so it goes over the art (still under the text). From 600 to 767 the
+     crop puts the title on the floor and the cast, which is what it is for. */
+  .hero--release-fade .hero-fg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(360deg, rgba(0, 0, 0, 0) 26.53%, rgba(0, 0, 0, 0.5) 100%);
+    pointer-events: none;
+  }
 }
 
 /* Release, mobile: the portrait scene is opaque and bleeds off its own top edge

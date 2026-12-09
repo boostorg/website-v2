@@ -51,6 +51,8 @@ RELEASE_HERO_ART = {
         "foreground": "img/v3/releases-page/release-1.93-foreground.webp",
         "foreground_mobile": "img/v3/releases-page/release-1.93-foreground-mobile.webp",
         "background": "img/v3/releases-page/release-1.93-background.webp",
+        # The title runs onto the light floor on tablets, so it needs the shared fade.
+        "fade": True,
     },
 }
 
@@ -64,8 +66,11 @@ def release_hero_context(version=None):
             "hero_image_url": large_static(art["foreground"]),
             "hero_image_url_mobile": large_static(art["foreground_mobile"]),
             "hero_background_image_url": large_static(art["background"]),
+            "hero_extra_classes": "hero--release"
+            + (" hero--release-fade" if art.get("fade") else ""),
         }
     return {
+        "hero_extra_classes": "hero--release",
         "hero_image_url": large_static("img/v3/releases-page/release-foreground.png"),
         # Mobile art-direction: the illustration is redrawn as a portrait scene
         # for narrow screens rather than cropped, so it carries its own sky and
