@@ -3,6 +3,7 @@ import pytest
 from django.template.loader import render_to_string
 from django.utils import timezone
 from model_bakery import baker
+from core.hero import release_hero_context
 from ..models import Version
 from ..views import VersionDetail
 
@@ -98,6 +99,18 @@ def test_get_v3_context_data_sets_downloads_hero_images(version):
     assert "releases-page/release-foreground.png" in ctx["hero_image_url"]
     assert "releases-page/release-foreground-mobile.png" in ctx["hero_image_url_mobile"]
     assert "releases-page/release-background.png" in ctx["hero_background_image_url"]
+
+
+@pytest.mark.parametrize("name", ["boost-1.93.0", "boost-1.93.0.beta1"])
+def test_release_hero_context_uses_release_specific_art(name):
+    """1.93 has its own art, and its betas share it; other releases keep the default."""
+    ctx = release_hero_context(Version(name=name))
+    assert "release-1.93-foreground.webp" in ctx["hero_image_url"]
+    assert "release-1.93-foreground-mobile.webp" in ctx["hero_image_url_mobile"]
+    assert "release-1.93-background.webp" in ctx["hero_background_image_url"]
+
+    ctx = release_hero_context(Version(name="boost-1.92.0"))
+    assert "releases-page/release-foreground.png" in ctx["hero_image_url"]
 
 
 def _hero_html(**extra):

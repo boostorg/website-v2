@@ -44,8 +44,27 @@ def community_hero_context():
     }
 
 
-def release_hero_context():
+# Release art drawn for one release, keyed by "major.minor" so its betas share it.
+# A release without an entry gets the default art in release_hero_context().
+RELEASE_HERO_ART = {
+    "1.93": {
+        "foreground": "img/v3/releases-page/release-1.93-foreground.webp",
+        "foreground_mobile": "img/v3/releases-page/release-1.93-foreground-mobile.webp",
+        "background": "img/v3/releases-page/release-1.93-background.webp",
+    },
+}
+
+
+def release_hero_context(version=None):
     """Hero image context for the release detail page (the downloads hero)."""
+    parts = (version.cleaned_version_parts or []) if version else []
+    art = RELEASE_HERO_ART.get(".".join(parts[:2]))
+    if art:
+        return {
+            "hero_image_url": large_static(art["foreground"]),
+            "hero_image_url_mobile": large_static(art["foreground_mobile"]),
+            "hero_background_image_url": large_static(art["background"]),
+        }
     return {
         "hero_image_url": large_static("img/v3/releases-page/release-foreground.png"),
         # Mobile art-direction: the illustration is redrawn as a portrait scene
