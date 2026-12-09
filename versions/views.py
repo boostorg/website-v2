@@ -249,7 +249,7 @@ class VersionDetail(
             }
         )
 
-        ctx.update(release_hero_context())
+        ctx.update(release_hero_context(obj))
 
         release_notes_html = self.get_release_notes(obj)
         if release_notes_html:
