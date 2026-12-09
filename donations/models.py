@@ -3,6 +3,7 @@ from django.db import models
 
 from wagtail.snippets.models import register_snippet
 from wagtail.admin.panels import FieldPanel
+from wagtail.snippets.views.snippets import SnippetViewSet
 
 
 @register_snippet
@@ -50,3 +51,43 @@ class CharitableDonation(models.Model):
         FieldPanel("subscribe_mailing", read_only=True),
         FieldPanel("donor_opt_out", read_only=True),
     ]
+
+
+class PopupViewSet(SnippetViewSet):
+    list_display = ["__str__", "count"]
+
+
+class PopupViewCount(models.Model):
+    url = models.URLField()
+    count = models.PositiveBigIntegerField()
+
+    panels = [
+        FieldPanel("url", read_only=True),
+        FieldPanel("count", read_only=True),
+    ]
+
+    def __str__(self):
+        return f"{self.url}"
+
+
+class PopupViewCountViewSet(PopupViewSet):
+    model = PopupViewCount
+
+
+register_snippet(PopupViewCountViewSet)
+
+
+class PopupDismissCount(models.Model):
+    count = models.PositiveBigIntegerField()
+
+    panels = [FieldPanel("count", read_only=True)]
+
+    def __str__(self):
+        return "Dismiss Count"
+
+
+class PopupDismissCountViewSet(PopupViewSet):
+    model = PopupDismissCount
+
+
+register_snippet(PopupDismissCountViewSet)
