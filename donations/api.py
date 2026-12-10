@@ -25,7 +25,7 @@ class CountPopupView(views.APIView):
     def post(self, request):
         with transaction.atomic():
             if url := request.data.get("url", None):
-                if len(url) > PopupViewCount.url.max_length:
+                if len(url) > PopupViewCount._meta.get_field("url").max_length:
                     return Response(
                         {"error": "URL Too Long"}, status=status.HTTP_400_BAD_REQUEST
                     )
