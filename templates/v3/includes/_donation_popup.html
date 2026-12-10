@@ -69,15 +69,43 @@
             return {
                 popupOpen: false,
                 cname: 'donation_popup_closed',
-                closeDonationPopup() {
-                    const exdays = 7;
+                csrfToken: '',
+                async closeDonationPopup() {
+                    const exdays = 2;
                     const d = new Date();
                     d.setTime(d.getTime() + (exdays*24*60*60*1000));
                     let expires = "expires="+ d.toUTCString();
                     document.cookie = this.cname + "=" + true + ";" + expires + ";path=/";
-                    this.popupOpen = false;
+                    await this.loadToken();
+                    const data = new FormData();
+                    data.set('csrfmiddlewaretoken', this.csrfToken);
+                    try {
+
+                        await fetch('{% url "count_dismiss" %}', {
+                            method: 'POST',
+                            body: data,
+                        })
+                    }
+                    catch(error) {
+                        console.error(error)
+                    }
+                    finally {
+                        this.popupOpen = false;
+                    }
                 },
-                init() {
+                // Fetched rather than rendered, so no page carries a CSRF cookie.
+                async loadToken() {
+                    if (this.csrfToken) return;
+                    try {
+                        const response = await fetch('{% url "get_token" %}', {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        });
+                        if (!response.ok) return;
+                        this.csrfToken = (await response.json()).token || '';
+                    } catch (error) {
+                    }
+                },
+                async init() {
                     let name = this.cname + "=";
                     let decodedCookie = decodeURIComponent(document.cookie);
                     let ca = decodedCookie.split(';');
@@ -90,7 +118,21 @@
                             return;
                         }
                     }
-                    this.popupOpen = true;
+                    await this.loadToken();
+                    const data = new FormData();
+                    data.set('csrfmiddlewaretoken', this.csrfToken);
+                    data.set('url', '{{ request.build_absolute_uri|escapejs }}');
+                    try {
+
+                        await fetch('{% url "count_popup" %}', {
+                            method: 'POST',
+                            body: data,
+                        })
+                    } catch(error) {
+                        console.error(error)
+                    } finally {
+                        this.popupOpen = true;
+                    }
                 }
             }
         }
