@@ -585,6 +585,12 @@ LIBRARY_HERO_ART = {
         "background": "img/v3/library-heros/unordered-background.webp",
         "illustration": "img/v3/library-heros/unordered.webp",
     },
+    "url": {
+        # Same art as UUID.
+        "background": "img/v3/library-heros/url-background.webp",
+        "illustration": "img/v3/library-heros/url.webp",
+        "figure": {"narrow_scale": 0.8},
+    },
     "uuid": {
         "background": "img/v3/library-heros/uuid-background.webp",
         "illustration": "img/v3/library-heros/uuid.webp",
