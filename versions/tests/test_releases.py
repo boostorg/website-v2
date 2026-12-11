@@ -11,6 +11,7 @@ from ..releases import (
     get_archives_download_data,
     get_artifactory_download_uris_for_release,
     get_archives_download_uris_for_release,
+    get_binary_download_uris_for_release,
     store_release_downloads_for_version,
     store_release_notes_for_version,
 )
@@ -60,6 +61,38 @@ def test_get_archives_downloads_for_release():
     downloads = get_archives_download_uris_for_release(version_num)
     assert len(downloads) == 4
     assert downloads[0] == f"{url}boost_1_81_0.7z"
+
+
+@responses.activate
+def test_get_binaries_download_uris_for_release():
+    # 1.92.0 published the per-compiler Windows packages as .exe; 1.93.0
+    # switched to .zip. Both, plus the combined .7z archive, must be picked up,
+    # while release-candidate files and non-archive files are excluded.
+    version_num = "1.93.0"
+    url = f"{settings.ARCHIVES_URL}release/{version_num}/binaries/"
+    data = """
+<html><head><title>Index of /release/1.93.0/binaries/</title></head>
+<body>
+<h1>Index of /release/1.93.0/binaries/</h1><hr><pre><a href="../">../</a>
+<a href="boost_1_93_0-bin-msvc-14.1-32.zip">boost_1_93_0-bin-msvc-14.1-32.zip</a> 15-Dec-2025 03:50 1234
+<a href="boost_1_93_0-bin-msvc-14.1-64.zip">boost_1_93_0-bin-msvc-14.1-64.zip</a> 15-Dec-2025 03:50 1234
+<a href="boost_1_93_0-msvc-14.1-32.exe">boost_1_93_0-msvc-14.1-32.exe</a> 15-Dec-2025 03:50 1234
+<a href="boost_1_93_0-bin-msvc-all.7z">boost_1_93_0-bin-msvc-all.7z</a> 15-Dec-2025 03:50 1234
+<a href="boost_1_93_0_rc1-bin-msvc-14.1-32.zip">boost_1_93_0_rc1-bin-msvc-14.1-32.zip</a> 15-Dec-2025 03:50 1234
+<a href="SHA256SUMS">SHA256SUMS</a> 15-Dec-2025 03:50 1234
+<a href="boost_1_93_0-64bitlog.txt">boost_1_93_0-64bitlog.txt</a> 15-Dec-2025 03:50 1234
+</pre><hr>
+
+</body></html>
+    """
+    responses.add(responses.GET, url, body=data)
+    downloads = get_binary_download_uris_for_release(version_num)
+    assert downloads == [
+        f"{url}boost_1_93_0-bin-msvc-14.1-32.zip",
+        f"{url}boost_1_93_0-bin-msvc-14.1-64.zip",
+        f"{url}boost_1_93_0-msvc-14.1-32.exe",
+        f"{url}boost_1_93_0-bin-msvc-all.7z",
+    ]
 
 
 @responses.activate

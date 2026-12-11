@@ -72,7 +72,9 @@ def get_binary_download_uris_for_release(release: str) -> list[str]:
     return get_download_uris_for_release(
         release=release,
         subdir="binaries",
-        file_extensions=[".exe", ".7z"],
+        # 1.93.0+ publishes the per-compiler Windows packages as .zip instead
+        # of .exe; include both so those binaries are imported.
+        file_extensions=[".exe", ".7z", ".zip"],
         file_name_excludes=["_rc"],
     )
 
