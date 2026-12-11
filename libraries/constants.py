@@ -478,6 +478,10 @@ LIBRARY_HERO_ART = {
         "background": "img/v3/library-heros/describe-background.webp",
         "illustration": "img/v3/library-heros/describe.webp",
     },
+    "geometry": {
+        "background": "img/v3/library-heros/geometry-background.webp",
+        "illustration": "img/v3/library-heros/geometry.webp",
+    },
     "hash2": {
         "background": "img/v3/library-heros/hash2-background.webp",
         "illustration": "img/v3/library-heros/hash2.webp",
@@ -532,6 +536,10 @@ LIBRARY_HERO_ART = {
         },
         # No illustration_mobile: the desktop figure is already a tight crop.
     },
+    "mysql": {
+        "background": "img/v3/library-heros/mysql-background.webp",
+        "illustration": "img/v3/library-heros/mysql.webp",
+    },
     "openmethod": {
         "background": "img/v3/library-heros/openmethod-background.webp",
         "illustration": "img/v3/library-heros/openmethod.webp",
@@ -539,6 +547,13 @@ LIBRARY_HERO_ART = {
         "mobile_background": {
             "image": "img/v3/library-heros/openmethod-background-mobile.webp",
         },
+    },
+    "parser": {
+        "background": "img/v3/library-heros/parser-background.webp",
+        "illustration": "img/v3/library-heros/parser.webp",
+        # The wide desk leaves the figure small on phones; this crop trims the
+        # desk ends so the moose and cow fill the width.
+        "illustration_mobile": "img/v3/library-heros/parser-mobile.webp",
     },
     "pfr": {
         "background": "img/v3/library-heros/pfr-background.webp",
