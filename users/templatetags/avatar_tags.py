@@ -1,5 +1,7 @@
 import re
 from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit
+
 from django import template
 from django.template.loader import render_to_string
 
@@ -19,6 +21,27 @@ def is_collective_author(value):
 def collective_author_label(value):
     """Canonical display label for a collective author, else `value` unchanged."""
     return COLLECTIVE_AUTHOR_LABEL if is_collective_author(value) else value
+
+
+# CSS sizes of the v3 avatar modifiers (static/css/v3/avatar.css).
+_AVATAR_CSS_PX = {"sm": 32, "md": 40, "lg": 44, "xl": 48, "xxxl": 112}
+
+
+@register.filter
+def avatar_src(url, size="md"):
+    """Request GitHub avatars at 2x their rendered size.
+
+    Without `s`, GitHub serves the full upload, often 400px or more and
+    hundreds of KB, for a 40px circle. Other URLs pass through unchanged.
+    """
+    if not url:
+        return url
+    parts = urlsplit(str(url))
+    if parts.hostname != "avatars.githubusercontent.com":
+        return url
+    query = dict(parse_qsl(parts.query))
+    query["s"] = str(_AVATAR_CSS_PX.get(size, _AVATAR_CSS_PX["xl"]) * 2)
+    return parts._replace(query=urlencode(query)).geturl()
 
 
 @register.filter(is_safe=True)

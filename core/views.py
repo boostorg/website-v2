@@ -1855,7 +1855,7 @@ class V3ComponentDemoView(V3Mixin, TemplateView):
             f"{settings.STATIC_URL}img/checker.png"
         )
         context["hero_background_image_url"] = large_static(
-            "img/v3/home-page/home-page-background.png"
+            "img/v3/home-page/home-page-background.webp"
         )
         context["hero_legacy_image_url_light"] = (
             SharedResources.hero_legacy_image_url_light
@@ -2002,8 +2002,8 @@ class V3ComponentDemoView(V3Mixin, TemplateView):
             ],
             "url": "https://www.example.com",
             "label": "Get started with Boost",
-            "image_src": large_static("img/v3/learn-page/learn-cheetah.png"),
-            "mobile_image_src": large_static("img/v3/learn-page/cheetah-mobile.png"),
+            "image_src": large_static("img/v3/learn-page/learn-cheetah.webp"),
+            "mobile_image_src": large_static("img/v3/learn-page/cheetah-mobile.webp"),
         }
 
         context["testimonial_data"] = {
