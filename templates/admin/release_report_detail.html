@@ -251,7 +251,7 @@ ul.slack-channels li div a:hover,
                    xmlns:svg="http://www.w3.org/2000/svg">
                 <path id="bubble" style="fill:#ffffff;fill-rule:evenodd;stroke-width:0.896533" d="M 28.068153,0 H 471.93339 c 17.18711,0 28.0676,10.63409 28.0674,26.12903 l -8e-4,56.64968 c 0,16.63468 -9.6004,26.12907 -28.0674,26.12907 -144.5008,3.63566 -356.11545,0.75984 -445.23187,0 -15.3824,0 -26.70095,-10.79719 -26.70074,-26.12907 l 7.8e-4,-56.64968 c 1.8e-4,-13.27403 12.64918,-26.12903 28.06737,-26.12903 z" />
               </svg>
-              <div class="sponsor_message_copy dynamic-text p-[30px] mr-24 absolute z-20 max-h-[400px]">{{ report_configuration.sponsor_message|safe|linebreaks }}</div>
+              <div class="sponsor_message_copy dynamic-text p-[30px] mr-24 z-20 max-h-[400px] overflow-scroll">{{ report_configuration.sponsor_message|safe|linebreaks }}</div>
               <div class="committee_members flex flex-wrap mt-2 text-sm text-center absolute"
                    style="">
                 {% for user in committee_members|dictsort:"display_name" %}
@@ -851,7 +851,7 @@ ul.slack-channels li div a:hover,
       const fitText = async () => {
         for (const text of document.querySelectorAll('.dynamic-text')) {
           const MAX_FONT_SIZE = 23;
-          const MIN_FONT_SIZE = 16;
+          const MIN_FONT_SIZE = 14;
           // Start with a large font size
           let fontSize = MAX_FONT_SIZE;
           text.style.fontSize = fontSize + 'px';
@@ -868,11 +868,12 @@ ul.slack-channels li div a:hover,
             computedStyle.getPropertyValue('padding-left')
           );
           const usableHeight = text.clientHeight - paddingY;
-          const textHeight = text.scrollHeight - paddingY;
+          let textHeight = text.scrollHeight - paddingY;
           // Reduce font size until text fits container
           while (textHeight > usableHeight && fontSize > MIN_FONT_SIZE) {
             fontSize--;
             text.style.fontSize = fontSize + 'px';
+            textHeight = text.scrollHeight - paddingY;
           }
         }
       }
