@@ -396,7 +396,7 @@ proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
     hero_image_url_dark = large_static("img/v3/home-page/home-page-foreground.png")
 
     hero_background_image_url = large_static(
-        "img/v3/home-page/home-page-background.png"
+        "img/v3/home-page/home-page-background.webp"
     )
 
     library_about_code = (

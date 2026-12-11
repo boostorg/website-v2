@@ -23,7 +23,7 @@ def home_hero_context():
             "img/v3/home-page/home-page-foreground-mobile.png"
         ),
         "hero_background_image_url": large_static(
-            "img/v3/home-page/home-page-background.png"
+            "img/v3/home-page/home-page-background.webp"
         ),
     }
 
@@ -39,7 +39,7 @@ def community_hero_context():
             "img/v3/community-page/community-foreground-mobile.png"
         ),
         "hero_background_image_url": large_static(
-            "img/v3/community-page/community-background.png"
+            "img/v3/community-page/community-background.webp"
         ),
     }
 

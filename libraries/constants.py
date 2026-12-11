@@ -437,10 +437,10 @@ LIBRARY_HERO_ART = {
         },
     },
     "beast": {
-        "background": "img/v3/library-heros/beast-background.png",
-        "illustration": "img/v3/library-heros/beast.png",
+        "background": "img/v3/library-heros/beast-background.webp",
+        "illustration": "img/v3/library-heros/beast.webp",
         # Narrower export of the same animal, swapped in below 768px.
-        "illustration_mobile": "img/v3/library-heros/beast-mobile.png",
+        "illustration_mobile": "img/v3/library-heros/beast-mobile.webp",
     },
     "bloom": {
         "background": "img/v3/library-heros/bloom-background.webp",

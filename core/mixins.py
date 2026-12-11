@@ -91,10 +91,10 @@ class V3AuthContextMixin(V3Mixin):
         context = super().get_v3_context_data(**kwargs)
         context["page_title"] = getattr(self, "page_title", "Account")
         context["foreground_image_url"] = large_static(
-            "img/v3/auth-page/auth-page-foreground.png"
+            "img/v3/auth-page/auth-page-foreground.webp"
         )
         context["background_image_url"] = large_static(
-            "img/v3/auth-page/auth-page-background.png"
+            "img/v3/auth-page/auth-page-background.webp"
         )
         # account_login is the real login page (CustomLoginView renders the
         # v3 login template); v3-login is only a design-preview route.
