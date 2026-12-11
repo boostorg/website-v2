@@ -111,7 +111,7 @@ This project uses environment variables to configure certain aspects of the appl
 
 ### `POSTS_RANKING_GRAVITY`
 
-- Controls the decay rate of the posts ranking algorithm (`score = views / (age_hours + 2) ^ gravity`).
+- Controls the decay rate of the posts ranking algorithm (`score = (views + 10) / (age_hours + 2) ^ gravity`).
 - Higher values cause recent posts to decay faster and drop in ranking sooner.
 - Defaults to `2.0` if not set.
 

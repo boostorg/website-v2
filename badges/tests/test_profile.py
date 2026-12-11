@@ -614,7 +614,7 @@ def test_homepage_ranked_post_badge_query_is_constant(plain_user, make_post_page
         make_post_page(title=f"Post {index}", owner=author)
     four_cards, four_badge_queries = _badge_queries(build_community_posts)
 
-    assert one_badge_query == four_badge_queries == 2
+    assert one_badge_query == four_badge_queries == 1
     assert len(one_card) == 2
     assert len(four_cards) == 5
     assert {card["author"]["badge_label"] for card in four_cards} == {"Library Author"}
