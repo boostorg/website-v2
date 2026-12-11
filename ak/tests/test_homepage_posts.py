@@ -1,4 +1,5 @@
 import pytest
+from datetime import timedelta, datetime
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from model_bakery import baker
@@ -35,3 +36,24 @@ def test_community_posts_fetch_routing_keys_in_one_query(make_post_page):
     assert len(posts) == 3
     assert all(post["author"]["profile_url"] for post in posts)
     assert len(routing_key_queries(queries)) == 1
+
+
+def test_community_posts_put_the_newest_post_first(make_post_page):
+    for i in range(5):
+        make_post_page(
+            title=f"Popular {i}",
+            page_views=10_000,
+            first_published_at=datetime.now() - timedelta(hours=i + 1),
+        )
+    make_post_page(title="Newest")
+
+    titles = [post["title"] for post in build_community_posts()]
+
+    assert titles[0] == "Newest"
+    assert len(titles) == len(set(titles)) == 5
+
+
+def test_community_posts_without_live_posts(make_post_page):
+    make_post_page(title="Draft", live=False)
+
+    assert build_community_posts() == []

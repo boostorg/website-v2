@@ -1,6 +1,7 @@
 """Adapters turning backend data into V3 homepage template context."""
 
 from django.urls import reverse
+from django.db.models import prefetch_related_objects
 
 from badges.display import active_badges_prefetch
 from core.constants import SLACK_MEMBER_COUNT
@@ -103,19 +104,33 @@ def build_community_posts(limit=5, request=None):
 
     Returns just the list of post dicts; the surrounding card chrome
     (heading, CTA, variant, theme) lives in the template. Uses
-    `Entry.ranked()` (popularity-ordered), not chronological.
+    `PostPage.ranked()` (popularity-ordered), not chronological for all posts other than the first.
+    The newest chronological post is always presented first.
     """
-    popular_entries = (
-        PostPage.objects.ranked()
-        .select_related("owner", "owner__displayed_profile_role_library")
-        # Badges per card, and the author's routing keys for the profile link.
-        .prefetch_related(
-            active_badges_prefetch("owner__badges"),
-            "owner__profile_routing_keys",
-        )
-        .live()[:limit]
+    related = ("owner", "owner__displayed_profile_role_library")
+    latest = (
+        PostPage.objects.live()
+        .select_related(*related)
+        .order_by("-first_published_at")
+        .first()
     )
-    return [entry.to_v3_post_card_dict() for entry in popular_entries]
+    if latest is None:
+        return []
+    popular = list(
+        PostPage.objects.ranked()
+        .live()
+        .select_related(*related)
+        .exclude(pk=latest.pk)[: limit - 1]
+    )
+    cards = [latest, *popular]
+    # Badges per card, and the author's routing keys for the profile link,
+    # fetched once for every card.
+    prefetch_related_objects(
+        cards,
+        active_badges_prefetch("owner__badges"),
+        "owner__profile_routing_keys",
+    )
+    return [post.to_v3_post_card_dict() for post in cards]
 
 
 def build_join_developers_links():
