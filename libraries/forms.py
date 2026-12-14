@@ -429,7 +429,7 @@ class CreateReportForm(CreateReportFullForm):
         core_data.sort(key=lambda x: (not core_batchable(x), x["library"].name))
         batched_core_library_data = conditional_batched(core_data, 2, core_batchable)
         # Other updated libraries: batched into pages of table rows
-        batched_other_updated = list(batched(other_updated_data, 20))
+        batched_other_updated = list(batched(other_updated_data, 21))
         # Not-updated libraries grouped by tier
         not_updated_by_tier = get_not_updated_libraries_by_tier(
             library_data, version, prior_version
@@ -572,7 +572,7 @@ class CreateReportForm(CreateReportFullForm):
         core_data.sort(key=lambda x: (not core_batchable(x), x["library"].name))
         batched_core_library_data = conditional_batched(core_data, 2, core_batchable)
         # Other updated libraries: batched into pages of table rows
-        batched_other_updated = list(batched(other_updated_data, 20))
+        batched_other_updated = list(batched(other_updated_data, 21))
         # Not-updated libraries grouped by tier
         not_updated_by_tier = get_not_updated_libraries_by_tier(
             library_data, version, prior_version

@@ -1,5 +1,5 @@
 {% load humanize %}
-<tr class="text-xs" style="height: 34px;">
+<tr class="text-xs">
   <td class="px-2">{{ item.library.name }}</td>
   <td class="px-2">
     {% for author in item.top_contributors_release %}{{ author.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
