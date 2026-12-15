@@ -830,13 +830,13 @@ def get_slack_stats(prior_version: Version, version: Version):
     Only returns channels with activity.
     """
     stats = []
-    for channel in Channel.objects.filter(name__istartswith="boost"):
+    for channel in Channel.objects.filter(name__istartswith="boost").order_by("name"):
         channel_stat = get_slack_stats_for_channels(
             prior_version, version, channels=[channel]
         )
         channel_stat["channel"] = channel
         if channel_stat["user_count"] > 0:
             stats.append(channel_stat)
-    stats.sort(key=lambda x: -(x["total"] or 0))  # Convert None to 0
+    # stats.sort(key=lambda x: -(x["total"] or 0))  # Convert None to 0
     # we want 2 channels per pdf page, use batched to get groups of 2
     return batched(stats, 2)
