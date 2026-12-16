@@ -635,7 +635,7 @@ def get_download_links(version: Version, base_uri: str = None):
     # and return major and minor msvc version
 
     v_reg = re.compile(
-        r"^[^-]*-msvc-(?P<major_version>[\d]+)\.(?P<minor_version>[\d]+)-[\d.\w]+$"
+        r"^[^-]*-(?:bin-)?msvc-(?P<major_version>[\d]+)\.(?P<minor_version>[\d]+)-[\d.\w]+$"
     )
 
     updated_win_dls = []

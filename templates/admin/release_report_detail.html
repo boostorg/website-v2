@@ -142,21 +142,43 @@ ul.slack-channels li div a:hover,
                         class="p-1 text-sm border border-b-0 border-gray-400 text-center">Download Now!</th>
                   </tr>
                   {% for os, download_files in downloads.items %}
-                    {% for download in download_files %}
+                    {% if download_files|length > 5 %}
                       <tr>
-                        {% if forloop.first %}
-                          <th scope="row"
-                              rowspan="{{ download_files|length }}"
-                              class="p-2 h-14 whitespace-nowrap border border-r-0 {% if not forloop.parentloop.last %}border-b-0 {% endif %}border-gray-400 text-center">
-                            <i class="fab fa-{% if os == 'Unix' %}linux{% else %}windows{% endif %}"></i> {{ os }}
-                          </th>
-                        {% endif %}
-                        <td class="p-[.33rem] border {% if not forloop.last or not forloop.parentloop.last %}border-b-0 {% endif %}border-gray-400">
-                          <a href="{{ download.url }}"
-                             class="text-sky-600 hover:text-orange">{{ download.display_name }}</a>
-                        </td>
+                        <th scope="row"
+                            rowspan="2"
+                            class="p-2 h-14 whitespace-nowrap border border-r-0 {% if not forloop.last %}border-b-0 {% endif %}border-gray-400 text-center">
+                          <i class="fab fa-{% if os == 'Unix' %}linux{% else %}windows{% endif %}"></i> {{ os }}
+                        </th>
+                        {% with download=download_files|last %}
+                          <td class="p-[.33rem] border border-b-0 border-gray-400">
+                            <a href="{{ download.url }}"
+                               class="text-sky-600 hover:text-orange">{{ download.display_name }}</a>
+                          </td>
+                          </tr>
+                          <tr>
+                            <td class="p-[.33rem] border border-gray-400">
+                              <a href="{% url 'release-detail' version_slug=version.slug %}"
+                                 class="text-sky-600 hover:text-orange">Click here for additional downloads</a>
+                            </td>
+                        {% endwith %}
                       </tr>
-                    {% endfor %}
+                    {% else %}
+                      {% for download in download_files %}
+                        <tr>
+                          {% if forloop.first %}
+                            <th scope="row"
+                                rowspan="{{ download_files|length }}"
+                                class="p-2 h-14 whitespace-nowrap border border-r-0 {% if not forloop.parentloop.last %}border-b-0 {% endif %}border-gray-400 text-center">
+                              <i class="fab fa-{% if os == 'Unix' %}linux{% else %}windows{% endif %}"></i> {{ os }}
+                            </th>
+                          {% endif %}
+                          <td class="p-[.33rem] border {% if not forloop.last or not forloop.parentloop.last %}border-b-0 {% endif %}border-gray-400">
+                            <a href="{{ download.url }}"
+                               class="text-sky-600 hover:text-orange">{{ download.display_name }}</a>
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    {% endif %}
                   {% endfor %}
                 </tbody>
               </table>
@@ -209,10 +231,7 @@ ul.slack-channels li div a:hover,
               <div class="col-span-2 gap-x-4">
                 <div class="grid grid-cols-2 grid-cols-[auto_1fr] gap-x-4 gap-y-2">
                   {% for row in table_of_contents %}
-                    <h3 class="tc-number">
-                        {{ forloop.counter0|stringformat:"02d" }}
-
-                    </h3>
+                    <h3 class="tc-number">{{ forloop.counter0|stringformat:"02d" }}</h3>
                     <h3>
                       <a class="grid grid-col-2 grid-cols-[1fr_auto] gap-x-2 toc-link"
                          {% if row.href %} href="{{ row.href }}" {% endif %}>
@@ -231,7 +250,7 @@ ul.slack-channels li div a:hover,
                       </a>
                     {% endfor %}
                     {% if not forloop.last %}
-                    <hr class="col-span-full" />
+                      <hr class="col-span-full" />
                     {% endif %}
                   {% endfor %}
                 </div>
