@@ -446,7 +446,7 @@ def generate_release_report(user_id, params, base_uri=None, stats_results=None):
     )
 
 
-@app.task(bind=True, time_limit=300, soft_time_limit=240)
+@app.task(bind=True, time_limit=2 * 60 * 60, soft_time_limit=600)
 def generate_release_report_pdf(
     self, release_report_id: int, html: str, publish: bool = False
 ):
