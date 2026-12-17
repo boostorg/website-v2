@@ -1062,3 +1062,19 @@ def test_library_list_v3_grouped_cards_link_to_latest(library_version, category,
         ]
         assert grouped, view_str
         assert grouped[0].library_detail_url == expected, view_str
+
+
+@pytest.mark.parametrize("view_str", ["list", "grid", "categorized", "grading"])
+@waffle.testutils.override_flag("v3", active=True)
+def test_library_list_v3_lists_tools_after_libraries(library_version, tp, view_str):
+    """Tools docs are reachable from every v3 view (issue #1810)."""
+    url = tp.reverse("libraries-list", "latest", view_str)
+
+    response = tp.get(url)
+
+    tp.response_200(response)
+    content = response.content.decode("utf-8")
+    assert 'id="tools"' in content
+    assert "/doc/html/quickbook.html" in content
+    # Categorized gets its own Tools section, not an empty category heading too.
+    assert 'library-page__category-header">Tools' not in content

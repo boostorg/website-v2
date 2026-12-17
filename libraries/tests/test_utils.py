@@ -21,6 +21,7 @@ from libraries.utils import (
     version_within_range,
     write_content_to_tempfile,
     modernize_boost_slug,
+    get_tools,
 )
 from libraries.constants_utils import (
     generate_library_docs_url,
@@ -708,3 +709,24 @@ def test_get_contributor_issue_counts(library):
 
     assert get_contributor_issue_counts() == {library.id: 2}
     cache.delete("contributor_issue_counts")
+
+
+def test_get_tools_links_docs_for_the_given_version(version):
+    tools = {tool["name"]: tool["url"] for tool in get_tools(version=version)}
+
+    assert tools["QuickBook"] == "/doc/libs/1_79_0/doc/html/quickbook.html"
+    assert tools["BoostDep"] == "/doc/libs/1_79_0/tools/boostdep/doc/html/index.html"
+    assert tools["boostlook"] == "https://github.com/boostorg/boostlook"
+
+
+def test_get_tools_without_a_version_leaves_versioned_links_empty():
+    tools = {tool["name"]: tool["url"] for tool in get_tools(version=None)}
+
+    assert tools["QuickBook"] == ""
+    assert tools["Regression"] == "/doc/contributor-guide/testing/regression-tests.html"
+
+
+def test_get_tools_sorts_case_insensitively(version):
+    names = [tool["name"] for tool in get_tools(version=version)]
+
+    assert names == sorted(names, key=str.lower)
