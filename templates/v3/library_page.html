@@ -224,6 +224,7 @@ Inputs:
           if (i !== -1) {
             segments[i] = value;
             url.pathname = segments.join('/') + '/';
+            url.hash = '';
             window.location.assign(url.toString());
           }
         },
@@ -298,7 +299,7 @@ Inputs:
           if (this.query) params.set('q', this.query);
           if (this.sort !== this.defaults.sort) params.set('sort', this.sort);
           const search = params.toString();
-          window.history.replaceState(null, '', window.location.pathname + (search ? '?' + search : ''));
+          window.history.replaceState(null, '', window.location.pathname + (search ? '?' + search : '') + window.location.hash);
         },
 
         toggleItems() {
