@@ -982,6 +982,8 @@ def hero_art_custom_properties(art):
             props[f"{prefix}-fade-{edge}"] = f"{int(fade[edge])}%"
 
     return props
+
+
 def get_tools(version=None):
     """
     Return list of tool dictionaries.
