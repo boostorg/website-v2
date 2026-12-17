@@ -1062,3 +1062,74 @@ def test_library_list_v3_grouped_cards_link_to_latest(library_version, category,
         ]
         assert grouped, view_str
         assert grouped[0].library_detail_url == expected, view_str
+
+
+@pytest.mark.django_db
+@waffle.testutils.override_flag("v3", active=True)
+@pytest.mark.parametrize("view_str", ["list", "grid", "categorized", "grading"])
+def test_library_list_v3_renders_tools_section(library_version, category, tp, view_str):
+    """Every v3 library view renders the Tools section with version-aware links."""
+    library_version.library.categories.add(category)
+
+    response = tp.get(
+        "libraries-list", version_slug="latest", library_view_str=view_str
+    )
+    tp.response_200(response)
+
+    html = response.content.decode()
+    assert 'id="tools"' in html
+    assert "/doc/libs/latest/tools/build/doc/html/index.html" in html
+    assert "/doc/libs/latest/tools/auto_index/doc/html/index.html" in html
+    assert "/doc/libs/latest/tools/boostdep/doc/html/index.html" in html
+    assert "/doc/libs/latest/doc/html/quickbook.html" in html
+    assert "/doc/contributor-guide/testing/regression-tests.html" in html
+
+
+@pytest.mark.django_db
+@waffle.testutils.override_flag("v3", active=True)
+def test_library_list_v3_tools_track_explicit_version(library_version, tp):
+    """Selecting an explicit Boost version points versioned tools at that version."""
+    version = library_version.version
+    response = tp.get(
+        "libraries-list", version_slug=version.slug, library_view_str="list"
+    )
+    tp.response_200(response)
+
+    html = response.content.decode()
+    slug = version.stripped_boost_url_slug
+    assert f"/doc/libs/{slug}/tools/build/doc/html/index.html" in html
+    assert f"/doc/libs/{slug}/doc/html/quickbook.html" in html
+
+
+@pytest.mark.django_db
+@waffle.testutils.override_flag("v3", active=True)
+def test_library_list_v3_hides_tools_under_category_route(
+    library_version, category, tp
+):
+    """Category-filtered routes omit the Tools section."""
+    library_version.library.categories.add(category)
+    response = tp.get(
+        "libraries-list",
+        version_slug="latest",
+        library_view_str="list",
+        category_slug=category.slug,
+    )
+    tp.response_200(response)
+    assert 'id="tools"' not in response.content.decode()
+
+
+@pytest.mark.django_db
+@waffle.testutils.override_flag("v3", active=False)
+@pytest.mark.parametrize("view_str", ["list", "grid", "categorized"])
+def test_library_list_v2_renders_tools_section(library_version, category, tp, view_str):
+    """Legacy v2 library views also render the Tools section."""
+    library_version.library.categories.add(category)
+    response = tp.get(
+        "libraries-list", version_slug="latest", library_view_str=view_str
+    )
+    tp.response_200(response)
+
+    html = response.content.decode()
+    assert 'id="tools"' in html
+    assert "/doc/libs/latest/tools/build/doc/html/index.html" in html
+    assert "/doc/libs/latest/tools/boostdep/doc/html/index.html" in html

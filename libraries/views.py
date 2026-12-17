@@ -68,6 +68,7 @@ from .utils import (
     designed_for_html,
     benchmark_sets,
     build_canonical_uri,
+    get_tools,
 )
 from .constants import LATEST_RELEASE_URL_PATH_STR
 
@@ -409,6 +410,10 @@ class LibraryListBase(BoostVersionMixin, V3Mixin, VersionAlertMixin, ListView):
         kwargs = kwargs | self.kwargs
         context = super().get_context_data(**kwargs)
         context["categories"] = self.get_categories(context["selected_version"])
+        context["tools"] = get_tools(
+            version=context.get("selected_version"),
+            version_slug=self.kwargs.get("version_slug"),
+        )
         # todo: add tests for sort order
         if self.kwargs.get("category_slug"):
             context["category"] = get_object_or_404(

@@ -191,6 +191,59 @@ html.dark .library-page-hero .hero-image-dark {
 }
 
 
+/* === Tools Section === */
+
+.library-page__tools-section {
+    margin-bottom: var(--space-xxl);
+}
+
+.library-page__tools-header {
+    padding: var(--space-large);
+    border: 1px solid var(--color-stroke-weak);
+    border-top-left-radius: var(--border-radius-xl);
+    border-top-right-radius: var(--border-radius-xl);
+    background: var(--color-surface-mid);
+    width: 100%;
+    max-width: 1408px;
+}
+
+.library-page__tools-header--grid {
+    padding: 0 0 var(--space-large);
+    border: none;
+    border-radius: 0;
+    background: transparent;
+}
+
+.library-page__tools-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--font-size-large);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--line-height-tight);
+    letter-spacing: var(--letter-spacing-tight);
+    color: var(--color-text-primary);
+}
+
+.library-page__tools-description {
+    margin: var(--space-default) 0 0;
+    font-family: var(--font-sans);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-regular);
+    line-height: var(--line-height-default);
+    color: var(--color-text-secondary);
+}
+
+.library-tool-list {
+    grid-template-columns: 160px 1fr auto;
+}
+
+@media (max-width: 1024px) {
+    .library-tool-list {
+        grid-template-columns: 160px 1fr auto;
+    }
+}
+
+
 /* === Empty State (no search/filter results) === */
 
 .library-page__empty-state {

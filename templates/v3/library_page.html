@@ -34,7 +34,8 @@ Inputs:
       .library-item-card-grid[x-cloak] {
         display: grid !important;
       }
-      .library-page__category-section[x-cloak] {
+      .library-page__category-section[x-cloak],
+      .library-page__tools-section[x-cloak] {
         display: block !important;
       }
     </style>
@@ -190,6 +191,14 @@ Inputs:
             el.dataset.originalIndex = siblings.indexOf(el);
           });
           this.apply();
+          // The list and #tools start x-cloaked until Alpine boots, so native
+          // fragment scrolling runs before #tools is laid out. Scroll once the
+          // section is visible.
+          if (window.location.hash === '#tools' && !this.hasActiveSearchOrFilters()) {
+            this.$nextTick(() => {
+              document.getElementById('tools')?.scrollIntoView();
+            });
+          }
         },
 
         updateCppConstraints() {
@@ -287,6 +296,16 @@ Inputs:
           );
         },
 
+        hasActiveSearchOrFilters() {
+          return (
+            this.query.trim().length > 0 ||
+            this.grading !== this.defaults.grading ||
+            this.minCpp !== this.defaults.min_cpp ||
+            {% comment %} this.maxCpp !== this.defaults.max_cpp || {% endcomment %}
+            this.categories.length > 0
+          );
+        },
+
         syncUrl() {
           const params = new URLSearchParams();
           if (this.grading !== this.defaults.grading) params.set('grading', this.grading);
@@ -296,7 +315,8 @@ Inputs:
           if (this.query) params.set('q', this.query);
           if (this.sort !== this.defaults.sort) params.set('sort', this.sort);
           const search = params.toString();
-          window.history.replaceState(null, '', window.location.pathname + (search ? '?' + search : ''));
+          const hash = window.location.hash;
+          window.history.replaceState(null, '', window.location.pathname + (search ? '?' + search : '') + hash);
         },
 
         toggleItems() {
@@ -465,6 +485,28 @@ Inputs:
       <div id="library-empty-state" class="library-page__empty-state" {% if object_list %}hidden{% endif %}>
         {% include 'v3/includes/_library_empty_state.html' %}
       </div>
+    {% endif %}
+
+    {% if tools and not category %}
+      <section id="tools" class="library-page__tools-section" x-show="!hasActiveSearchOrFilters()" x-cloak>
+        <div class="library-page__tools-header{% if library_view_str == 'grid' %} library-page__tools-header--grid{% endif %}">
+          <h2 class="library-page__tools-title">Tools</h2>
+          <p class="library-page__tools-description">Boost developers, testers, and maintainers have developed various programs to help with the administration of the Boost Libraries. Like everything else about Boost, these tools are available in source form, and are part of the regular Boost distribution.</p>
+        </div>
+        {% if library_view_str == 'grid' %}
+          <div class="library-item-card-grid">
+            {% for tool in tools %}
+              {% include 'v3/includes/_tool_item.html' with variant='card' tool=tool only %}
+            {% endfor %}
+          </div>
+        {% else %}
+          <ul class="library-item-list grouped library-tool-list">
+            {% for tool in tools %}
+              {% include 'v3/includes/_tool_item.html' with variant='list' tool=tool only %}
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </section>
     {% endif %}
   </div>
 

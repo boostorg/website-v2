@@ -21,6 +21,7 @@ from libraries.utils import (
     version_within_range,
     write_content_to_tempfile,
     modernize_boost_slug,
+    get_tools,
 )
 from libraries.constants_utils import (
     generate_library_docs_url,
@@ -708,3 +709,50 @@ def test_get_contributor_issue_counts(library):
 
     assert get_contributor_issue_counts() == {library.id: 2}
     cache.delete("contributor_issue_counts")
+
+
+def test_get_tools_sorted_and_version_specific(version):
+    tools = get_tools(version=version)
+    names = [tool["name"] for tool in tools]
+    assert names == sorted(names, key=str.lower)
+
+    by_name = {tool["name"]: tool for tool in tools}
+    slug = version.stripped_boost_url_slug
+    assert by_name["AutoIndex"]["url"] == (
+        f"/doc/libs/{slug}/tools/auto_index/doc/html/index.html"
+    )
+    assert by_name["BoostDep"]["url"] == (
+        f"/doc/libs/{slug}/tools/boostdep/doc/html/index.html"
+    )
+    assert by_name["Boost.Build"]["url"] == (
+        f"/doc/libs/{slug}/tools/build/doc/html/index.html"
+    )
+    assert by_name["QuickBook"]["url"] == f"/doc/libs/{slug}/doc/html/quickbook.html"
+    assert (
+        by_name["Regression"]["url"]
+        == "/doc/contributor-guide/testing/regression-tests.html"
+    )
+    assert by_name["boostlook"]["url"] == "https://github.com/boostorg/boostlook"
+    assert by_name["boostlook"]["is_external"] is True
+    assert by_name["QuickBook"]["is_external"] is False
+
+
+def test_get_tools_preserves_latest_slug(version):
+    tools = get_tools(version=version, version_slug="latest")
+    by_name = {tool["name"]: tool for tool in tools}
+    assert by_name["QuickBook"]["url"] == "/doc/libs/latest/doc/html/quickbook.html"
+    assert (
+        by_name["AutoIndex"]["url"]
+        == "/doc/libs/latest/tools/auto_index/doc/html/index.html"
+    )
+
+
+def test_get_tools_without_version():
+    tools = get_tools()
+    by_name = {tool["name"]: tool for tool in tools}
+    assert by_name["QuickBook"]["url"] == ""
+    assert (
+        by_name["Regression"]["url"]
+        == "/doc/contributor-guide/testing/regression-tests.html"
+    )
+    assert by_name["boostlook"]["url"] == "https://github.com/boostorg/boostlook"
