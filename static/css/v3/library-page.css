@@ -191,6 +191,42 @@ html.dark .library-page-hero .hero-image-dark {
 }
 
 
+/* === Tools (after the libraries, in every view) === */
+
+.library-page__tools-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-default);
+}
+
+.library-page__tools-title {
+    margin: 0;
+    font: inherit;
+    letter-spacing: inherit;
+}
+
+.library-page__tools-intro {
+    margin: 0;
+    max-width: 80ch;
+    font-family: var(--font-sans);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-regular);
+    line-height: var(--line-height-relaxed);
+    letter-spacing: var(--letter-spacing-tight);
+    color: var(--color-text-secondary);
+}
+
+@media (min-width: 768px) {
+    /* No category, author or version: the description takes their columns. */
+    .library-item--tool .library-item__description {
+        grid-column: 2 / -2;
+    }
+
+    .library-item--tool .library-item__actions > .btn-icon-library {
+        grid-column: -2 / -1;
+    }
+}
+
 /* === Empty State (no search/filter results) === */
 
 .library-page__empty-state {

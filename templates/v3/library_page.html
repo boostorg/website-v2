@@ -4,6 +4,7 @@ Template for the V3 version of the library page.
 Inputs:
   - object_list:      list, required - List of LibraryVersion Ojbects to be displayed. Determined using the selected version as determined by the URL. Defaults to Latest
   - library_view_str: str, required  - Determines which View of libraries to display. Determined by the URL, defaults to List, or the last selected view if the user has changed it.
+  - tools:            list, optional - Boost tools from get_tools(), each {name, description, url}. Listed after the libraries in every view.
 {% endcomment %}
 {% load custom_static static %}
 
@@ -34,7 +35,8 @@ Inputs:
       .library-item-card-grid[x-cloak] {
         display: grid !important;
       }
-      .library-page__category-section[x-cloak] {
+      .library-page__category-section[x-cloak],
+      .library-page__tools[x-cloak] {
         display: block !important;
       }
     </style>
@@ -367,7 +369,24 @@ Inputs:
 
         toggleEmptyState() {
           const el = document.getElementById('library-empty-state');
-          if (el) el.hidden = this.visibleCount !== 0;
+          if (el) el.hidden = this.visibleCount !== 0 || this.showTools();
+        },
+
+        // Tools carry no grading, C++ version or category, so any of those
+        // filters hides them; search alone matches on name and description.
+        toolMatches(text) {
+          const q = this.query.trim().toLowerCase();
+          return !q || text.includes(q);
+        },
+
+        showTools() {
+          const filtered =
+            this.grading !== this.defaults.grading ||
+            this.minCpp !== this.defaults.min_cpp ||
+            this.categories.length > 0;
+          if (filtered) return false;
+          return Array.from(document.querySelectorAll('[data-tool-text]'))
+            .some((el) => this.toolMatches(el.dataset.toolText));
         },
 
         emptyStateKind() {
@@ -453,6 +472,7 @@ Inputs:
       </div>
     {% elif library_view_str == 'categorized' or library_view_str == 'grading' %}
       {% for result in library_versions_by_category %}
+      {% if not result.tools %}
       <section class="library-page__category-section" x-cloak>
         <h2 class="library-page__category-header">{{ result.category }} {% if result.icon %}{% include "includes/icon.html" with icon_name=result.icon only %}{% endif %}</h2>
         <ul class="library-item-list grouped">
@@ -461,10 +481,24 @@ Inputs:
           {% endfor %}
         </ul>
       </section>
+      {% endif %}
       {% endfor %}
       <div id="library-empty-state" class="library-page__empty-state" {% if object_list %}hidden{% endif %}>
         {% include 'v3/includes/_library_empty_state.html' %}
       </div>
+    {% endif %}
+    {% if tools and not category %}
+      <section id="tools" class="library-page__tools" aria-labelledby="tools-heading" x-show="showTools()" x-cloak>
+        <header class="library-page__category-header library-page__tools-header">
+          <h2 id="tools-heading" class="library-page__tools-title">Tools</h2>
+          <p class="library-page__tools-intro">Boost developers, testers, and maintainers have developed various programs to help with the administration of the Boost Libraries. Like everything else about Boost, these tools are available in source form, and are part of the regular Boost distribution.</p>
+        </header>
+        <ul class="library-item-list grouped">
+          {% for tool in tools %}
+            {% include 'v3/includes/_tool_item.html' with tool_name=tool.name tool_description=tool.description tool_url=tool.url only %}
+          {% endfor %}
+        </ul>
+      </section>
     {% endif %}
   </div>
 

@@ -1,0 +1,28 @@
+{% comment %}
+  Tool Item — a Boost tool row in the libraries list, laid out like a list-variant library item.
+
+  Variables:
+    tool_name         (string, required)  — tool name, e.g. "QuickBook"
+    tool_description  (string, required)  — short description
+    tool_url          (string, optional, default unset) — documentation link; the row renders without links when unset
+
+  Usage:
+    {% include "v3/includes/_tool_item.html" with tool_name=tool.name tool_description=tool.description tool_url=tool.url only %}
+{% endcomment %}
+<li class="library-item library-item--list library-item--tool"
+    data-tool-text="{{ tool_name|lower }} {{ tool_description|lower }}"
+    x-show="toolMatches($el.dataset.toolText)">
+  <div class="library-item__header">
+    {% if tool_url %}
+      <a href="{{ tool_url }}" class="library-item__name">{{ tool_name }}</a>
+    {% else %}
+      <span class="library-item__name">{{ tool_name }}</span>
+    {% endif %}
+    <p class="library-item__description">{{ tool_description }}</p>
+  </div>
+  {% if tool_url %}
+    <div class="library-item__actions">
+      {% include "v3/includes/_button.html" with url=tool_url label="" icon_name="documentation" icon_size=32 icon_viewbox="0 0 16 16" style="icon-library" aria_label="View documentation for "|add:tool_name %}
+    </div>
+  {% endif %}
+</li>
