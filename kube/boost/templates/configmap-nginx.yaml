@@ -188,6 +188,7 @@ data:
       location = /development/library_metadata.html { return 301 /doc/contributor-guide/requirements/library-metadata.html; }
       location = /more/generic_exception_safety.html { return 301 /doc/user-guide/exception-safety.html; }
       location = /doc/ { return 301 /libraries/; }
+      location = /doc/tools.html { return 301 /libraries/latest/list/#tools; }
       location = /libs/ { return 301 /libraries/; }
       location = /doc/libs/ { return 301 /libraries/; }
       location = /build/ { return 301 /tools/build/; }

@@ -1,0 +1,28 @@
+{% comment %}
+  Tool Item — displays a Boost tool in list or card layout on the V3 library page.
+
+  Variables:
+    variant (string, required) - "list" | "card"
+    tool    (dict, required)   - Tool dict from libraries.utils.get_tools()
+                                 with keys: name, description, url, is_external
+{% endcomment %}
+{% if variant == "list" %}<li class="library-item library-item--list library-tool-item--list">{% else %}<div class="library-item library-item--card library-tool-item--card">{% endif %}
+
+<div class="library-item__header">
+  <div class="library-item__name-cell">
+    {% if tool.url %}
+      <a href="{{ tool.url }}" class="library-item__name">{{ tool.name }}</a>
+    {% else %}
+      <span class="library-item__name">{{ tool.name }}</span>
+    {% endif %}
+  </div>
+  <p class="library-item__description">{{ tool.description }}</p>
+</div>
+
+<div class="library-item__actions">
+  {% if tool.url %}
+    {% include "v3/includes/_button.html" with url=tool.url label="" icon_name="documentation" icon_size=32 icon_viewbox="0 0 16 16" style="icon-library" aria_label="View documentation for "|add:tool.name only %}
+  {% endif %}
+</div>
+
+{% if variant == "list" %}</li>{% else %}</div>{% endif %}

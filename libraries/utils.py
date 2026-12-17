@@ -35,6 +35,7 @@ from libraries.constants import (
     LEGACY_LATEST_RELEASE_URL_PATH_STR,
     DEVELOP_RELEASE_URL_PATH_STR,
     MASTER_RELEASE_URL_PATH_STR,
+    TOOLS,
 )
 from versions.models import Version
 
@@ -981,3 +982,34 @@ def hero_art_custom_properties(art):
             props[f"{prefix}-fade-{edge}"] = f"{int(fade[edge])}%"
 
     return props
+
+
+def get_tools(version=None, version_slug=None):
+    """Return sorted list of Boost tool dictionaries with resolved doc URLs.
+
+    Tools with ``version_specific=True`` link to ``/doc/libs/<slug>/<path>``.
+    When ``version_slug`` is ``"latest"``, the link keeps ``latest`` so
+    browsing the latest library list does not pin the user's version cookie to
+    a specific release; otherwise the resolved ``version``'s
+    ``stripped_boost_url_slug`` is used.
+    """
+    if version_slug == LATEST_RELEASE_URL_PATH_STR:
+        docs_version_slug = LATEST_RELEASE_URL_PATH_STR
+    elif version:
+        docs_version_slug = version.stripped_boost_url_slug
+    else:
+        docs_version_slug = None
+
+    tools = []
+    for tool in TOOLS:
+        tool_dict = tool.copy()
+        url_path = tool_dict.get("url_path", "")
+        if tool_dict.get("version_specific"):
+            tool_dict["url"] = (
+                f"/doc/libs/{docs_version_slug}/{url_path}" if docs_version_slug else ""
+            )
+        else:
+            tool_dict["url"] = url_path
+        tool_dict["is_external"] = tool_dict["url"].startswith(("http://", "https://"))
+        tools.append(tool_dict)
+    return sorted(tools, key=lambda tool: tool["name"].lower())
