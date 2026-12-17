@@ -164,6 +164,25 @@ def _build_compiler_explorer_link(website_adoc, selected_version):
     return {"label": "Edit in Compiler Explorer", "url": url}
 
 
+class ToolsCategory:
+    """Stands in for a Category so tools can be a group in the legacy
+    categorized and grading views."""
+
+    name = "Tools"
+    slug = "tools"
+
+    def __str__(self):
+        return self.name
+
+
+def get_tools_group(version: Version | None):
+    return {
+        "category": ToolsCategory(),
+        "library_version_list": [],
+        "tools": get_tools(version=version),
+    }
+
+
 class LibraryListDispatcher(BoostVersionMixin, View):
     def dispatch(self, request, *args, **kwargs):
         if view_str := request.GET.get("view", None):
@@ -564,21 +583,7 @@ class LibraryCategorized(LibraryListBase):
                 {"category": category, "library_version_list": library_versions}
             )
 
-        # Add tools as a separate category
-        tools = get_tools(version=version)
-        if tools:
-            # Create a simple object for tools category
-            class ToolsCategory:
-                name = "Tools"
-                slug = "tools"
-
-            results_by_category.append(
-                {
-                    "category": ToolsCategory(),
-                    "library_version_list": [],
-                    "tools": tools,
-                }
-            )
+        results_by_category.append(get_tools_group(version))
 
         self._results_by_category_cache_key = cache_key
         self._results_by_category_cache = results_by_category
@@ -592,10 +597,12 @@ class LibraryByTier(LibraryListBase):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["library_versions_by_category"] = self.get_results_by_tier()
+        context["library_versions_by_category"] = self.get_results_by_tier(
+            version=context.get("selected_version")
+        )
         return context
 
-    def get_results_by_tier(self):
+    def get_results_by_tier(self, version: Version | None = None):
         # get() already built this list via get_queryset() - reuse it instead of re-querying.
         library_versions = self.object_list
         flagship, core, other = group_libraries_by_tier(library_versions)
@@ -616,6 +623,7 @@ class LibraryByTier(LibraryListBase):
                 "icon": None,
                 "library_version_list": other,
             },
+            get_tools_group(version),
         ]
 
 
