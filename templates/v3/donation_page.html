@@ -8,70 +8,145 @@
     {{ block.super }}
     <script src="https://js.stripe.com/endive/stripe.js"></script>
 {% endblock %}
+{% block main_content_wrapper %}
+    <div class="donation-page-container">
+{% endblock %}
 {% block content %}
-    <div class="donation_page" x-data="createDonationForm()">
-        <h1>{{ page.title }}</h1>
-        {% for block in self.body %}
-            {% include_block block %}
-        {% endfor %}
-        <form class="donation_form"
-              method="post"
-              @submit="onSubmit"
-              id="donation-form">
-            {% csrf_token %}
-            <div class="donation__prices">
-                {% for price in donation_prices %}
-                    <div class="donation__price-group">
-                        <input type="radio"
-                               id="{{ price.id }}"
-                               class="{% if not price.unit_amount %}custom-amount-button{% endif %}"
-                               name="price"
-                               value="{{ price.id }}"
-                               {% if price.id == default_donation_price %}checked{% endif %} />
-                        <label for="{{ price.id }}">
-                            {% if price.unit_amount %}
-                                {% with price.unit_amount|stringformat:"s"|slice:":-2" as dollar_price %}
-                                    {% with price.unit_amount|stringformat:"s"|slice:"-2:" as cents_price %}
-                                        {% include "v3/includes/_button.html" with label="$"|add:dollar_price style="secondary" extra_classes="btn-flex" %}
-                                    {% endwith %}
-                                {% endwith %}
-                            {% else %}
-                                {% include "v3/includes/_button.html" with label="Other" style="secondary" extra_classes="btn-flex" %}
-                            {% endif %}
-                        </label>
+    <section class="donation-hero hero hero--with-background-image hero--with-bg-and-image give-hero"
+             style="--hero-bg-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1440' height='360'%3E%3Crect width='1440' height='360' fill='%23a6a8ae'/%3E%3Ctext x='1400' y='330' text-anchor='end' font-family='sans-serif' font-size='16' fill='%23f7f7f8'%3EHeader image placeholder%3C/text%3E%3C/svg%3E&quot;)"
+             aria-label="{{ page.title }}">
+        <div class="hero__block">
+            <div class="hero__content">
+                <div class="hero__meta">
+                    <div class="hero__text-block">
+                        <h1 class="hero__title" style="margin-bottom: 0;">{{ page.title }}</h1>
+                        <p class="hero__description">{{ page.header_text }}</p>
                     </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    <div class="v3-container">
+        <div class="donation_page" x-data="createDonationForm()">
+            <div class="donation_card">
+                <form class="donation_form"
+                      method="post"
+                      @submit="onSubmit"
+                      id="donation-form">
+                    {% csrf_token %}
+                    <div class="donation_form_step_1">
+                        <div class="donation_form__left_column">
+                            <img class="donation_form__image" alt="Tshirts" />
+                        </div>
+                        <div class="donation_form__right_column">
+                            <div>Step 1 of 2</div>
+                            <h2>Choose your gift</h2>
+                            <div class="donation__prices">
+                                {% for price in donation_prices %}
+                                    <div class="donation__price-group">
+                                        <input type="radio"
+                                               id="{{ price.id }}"
+                                               class="{% if not price.unit_amount %}custom-amount-button{% endif %}"
+                                               name="price"
+                                               value="{{ price.id }}"
+                                               {% if price.id == default_donation_price %}checked{% endif %} />
+                                        <label for="{{ price.id }}">
+                                            {% if price.unit_amount %}
+                                                {% with price.unit_amount|stringformat:"s"|slice:":-2" as dollar_price %}
+                                                    {% with price.unit_amount|stringformat:"s"|slice:"-2:" as cents_price %}
+                                                        {% include "v3/includes/_button.html" with label="$"|add:dollar_price style="secondary" extra_classes="btn-flex" %}
+                                                    {% endwith %}
+                                                {% endwith %}
+                                            {% else %}
+                                                {% include "v3/includes/_button.html" with label="Other" style="secondary" extra_classes="btn-flex" %}
+                                            {% endif %}
+                                        </label>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                            <div class="donation_card_highlight">
+                                <h3>Our Thank You to Supporters</h3>
+                                When you give $100 or more, you have the option to choose an embroidered Boost T-shirt as a token of our thanks.
+                            </div>
+                            <small><i>Choosing a shirt reduces the tax-deductible part of your gift by the shirt's estimated value. Shirts may not be available in all areas. Please see below for details.</i></small>
+                            <div class="donation__continue_button">
+                                <input type="checkbox" id="start-step-2" name="start-step-2" />
+                                <label for="start-step-2">
+                                    {% include "v3/includes/_button.html" with label="Continue" extra_classes="btn-flex" style="accent" %}
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="donation_form_step_2">
+                        <div class="donation__row donation_form__custom_amount">
+                            {% include "v3/includes/_field_include.html" with bound_field=donation_form.custom_amount alpine_error="errors.custom_amount" %}
+                        </div>
+                        <div class="donation__row">
+                            {% include "v3/includes/_field_include.html" with bound_field=donation_form.first_name %}
+                            {% include "v3/includes/_field_include.html" with bound_field=donation_form.last_name %}
+                        </div>
+                        <div class="donation__row">
+                            {% include "v3/includes/_field_include.html" with bound_field=donation_form.email %}
+                        </div>
+                        <div class="donation__row">
+                            {% include "v3/includes/_field_include.html" with bound_field=donation_form.giving_for_org %}
+                        </div>
+                        <div class="donation__row donation_form__org_input">
+                            {% include "v3/includes/_field_include.html" with bound_field=donation_form.organization %}
+                        </div>
+                        <div class="donation__row">
+                            {% include "v3/includes/_field_include.html" with bound_field=donation_form.subscribe_mailing %}
+                        </div>
+                        <div class="donation__row">
+                            {% include "v3/includes/_field_include.html" with bound_field=donation_form.donor_opt_out %}
+                        </div>
+                        <div id="payment-element"></div>
+                        <p class="donation__error" role="alert" x-text="errors.form"></p>
+                        {% include "v3/includes/_button.html" with label="Donate" style="accent" type="submit" alpine_disabled="submitting" %}
+                    </div>
+                </form>
+            </div>
+            <h2>What your gift supports</h2>
+            <div class="donation_card donation_support_card">
+                <div>
+                    <div class="testimonial-card__text-wrapper">
+                        <div class="testimonial-card__text">{{ self.testimonial_quote }}</div>
+                    </div>
+                    <div class="testimonial-card__tail-wrapper mb-large">
+                        <svg width="32"
+                             height="30"
+                             viewBox="0 0 32 30"
+                             fill="none"
+                             xmlns="http://www.w3.org/2000/svg">
+                            <path class="testimonial-card__text-tail" d="M0 0H32L3.41421 28.5858C2.15428 29.8457 0 28.9534 0 27.1716V0Z" />
+                        </svg>
+                    </div>
+                    {% include "v3/includes/_user_profile.html" with author=self.testimonial_user new_tab=True only %}
+                </div>
+                <div class="donation_table--dark-wrapper">{{ self.usage_table }}</div>
+            </div>
+            <small>{{ self.legal_copy|richtext }}</small>
+            <div class="card donation_card donation_faq">
+                <h2>FAQ</h2>
+                {% for block in self.faq_content %}
+                    <details>
+                        <summary>
+                            {{ block.value.title }}
+                            <svg width="20"
+                                 height="20"
+                                 viewBox="0 0 24 24"
+                                 fill="currentColor"
+                                 xmlns="http://www.w3.org/2000/svg"
+                                 aria-hidden="true">
+                                <path d="M7 8H5v2h2v2h2v2h2v2h2v-2h2v-2h2v-2h2V8h-2v2h-2v2h-2v2h-2v-2H9v-2H7V8z">
+                                </path>
+                            </svg>
+                        </summary>
+                        <p>{{ block.value.content }}</p>
+                    </details>
                 {% endfor %}
             </div>
-            <div class="donation__row donation_form__custom_amount">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.custom_amount alpine_error="errors.custom_amount" %}
-            </div>
-            <div class="donation__row">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.first_name %}
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.last_name %}
-            </div>
-            <div class="donation__row">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.email %}
-            </div>
-            <div class="donation__row">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.giving_for_org %}
-            </div>
-            <div class="donation__row donation_form__org_input">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.organization %}
-            </div>
-            <div class="donation__row">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.subscribe_mailing %}
-            </div>
-            <div class="donation__row">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.donor_opt_out %}
-            </div>
-            <div id="payment-element"></div>
-            <p class="donation__error" role="alert" x-text="errors.form"></p>
-            {% include "v3/includes/_button.html" with label="Donate" style="accent" type="submit" alpine_disabled="submitting" %}
-        </form>
-        <small>{{ self.legal_copy|richtext }}</small>
-        {% for block in self.post_form_body %}
-            {% include_block block %}
-        {% endfor %}
+        </div>
     </div>
     <script>
         window.createDonationForm = function ()

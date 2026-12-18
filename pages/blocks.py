@@ -55,3 +55,8 @@ class LegalPageCardBlock(StructBlock):
     content = RichTextBlock(
         required=True,
     )
+
+
+class FaqBlock(StructBlock):
+    title = CharBlock(required=True)
+    content = RichTextBlock(required=True)

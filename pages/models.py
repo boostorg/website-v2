@@ -6,7 +6,6 @@ from functools import cmp_to_key
 
 from structlog import get_logger
 from wagtail.admin.panels import FieldPanel
-from wagtail.blocks import RichTextBlock
 from wagtail.contrib.table_block.blocks import TableBlock
 from wagtail.fields import RichTextField
 from wagtail.models import PageManager
@@ -17,6 +16,7 @@ from wagtail.search import index
 from django.conf import settings
 from django.core.cache import cache
 from django.core.paginator import Paginator
+from django.contrib.auth import get_user_model
 from django.db.models import (
     ExpressionWrapper,
     FloatField,
@@ -46,11 +46,10 @@ from waffle import flag_is_active
 
 
 from badges.display import active_badges_prefetch
-from core.blocks import ButtonBlock
 from donations.models import CharitableDonation
 from donations.utils import get_prices_for_product, get_default_price_for_product
 from libraries.utils import library_filter_options
-from pages.blocks import POST_BLOCKS, LegalPageCardBlock
+from pages.blocks import POST_BLOCKS, LegalPageCardBlock, FaqBlock
 from pages.feed import (
     CONTENT_TYPES_BY_BLOCK,
     FEED_FILTER_TERMS,
@@ -725,19 +724,8 @@ class DonationPage(BasePage):
     parent_page_types = ["pages.RoutableHomePage"]
     subpage_types = []
 
-    body = StreamField(
-        [
-            ("text", RichTextBlock(features=settings.RICH_TEXT_FEATURES)),
-            ("table", TableBlock()),
-            ("button", ButtonBlock()),
-        ]
-    )
-    post_form_body = StreamField(
-        [
-            ("text", RichTextBlock(features=settings.RICH_TEXT_FEATURES)),
-        ],
-        blank=True,
-        null=True,
+    header_text = models.TextField(
+        default="",
     )
     legal_copy = RichTextField(
         help_text="Text that will appear in small font underneath the form as a disclaimer.",
@@ -760,12 +748,39 @@ class DonationPage(BasePage):
             " from stripe will be respected by the form."
         ),
     )
+    testimonial_quote = models.TextField(
+        default="",
+        help_text="Quote from boost user to display as a testimonial.",
+    )
+    testimonial_user = models.ForeignKey(
+        get_user_model(),
+        on_delete=models.SET_NULL,
+        null=True,
+    )
+    usage_table = StreamField(
+        [
+            ("table", TableBlock()),
+        ],
+        min_num=1,
+        max_num=1,
+        null=True,
+    )
+    faq_content = StreamField(
+        [
+            ("faq", FaqBlock()),
+        ],
+        null=True,
+        blank=True,
+    )
 
     content_panels = BasePage.content_panels + [
-        "body",
+        "header_text",
         "donation_product_id",
         "legal_copy",
-        "post_form_body",
+        "testimonial_quote",
+        "testimonial_user",
+        "usage_table",
+        "faq_content",
     ]
 
     def get_context(self, request, *args, **kwargs):
