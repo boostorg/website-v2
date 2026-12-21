@@ -7,8 +7,44 @@ from donations.utils import (
     get_payment_method,
 )
 
+from printful.models import AvailableShirt
+from printful.printful import PrintfulAPIClient
+
 
 class DonationForm(forms.Form):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        client = PrintfulAPIClient()
+        countries = [
+            (x.get("code"), x.get("name"))
+            for x in client.get_countries().get("result", [])
+        ]
+        shirt = AvailableShirt.objects.first()
+        shirt_result = client.get_product_template(shirt.printful_id).get("result", {})
+
+        self.fields["delivery_country"].choices = countries
+        self.fields["shirt_size"].choices = [(x, x) for x in shirt_result.get("sizes")]
+        self.fields["shirt_color"].choices = [
+            (x.get("color_codes")[0], x.get("color_name"))
+            for x in shirt_result.get("colors")
+        ]
+
+        # Images for each color tile come from the shirt's color_images
+        # blocks, matched to Printful's color by name (case and spacing ignored)
+        images_by_color = {}
+        for block in shirt.color_images or []:
+            name = (block.value.get("color_name") or "").strip().casefold()
+            images = [
+                child.value for child in block.value.get("images") or [] if child.value
+            ]
+            if name and name not in images_by_color:
+                images_by_color[name] = images
+        # (value, label, list of images) for each color, used by the template
+        self.shirt_color_options = [
+            (value, label, images_by_color.get(label.strip().casefold(), []))
+            for value, label in self.fields["shirt_color"].choices
+        ]
+
     first_name = forms.CharField(max_length=120)
     last_name = forms.CharField(max_length=120)
     email = forms.EmailField(
@@ -38,6 +74,22 @@ class DonationForm(forms.Form):
         help_text="Donation amount in USD. Minimum $10.",
     )
     payment_method = forms.CharField()
+
+    delivery_name = forms.CharField(required=False, label="Full name for delivery")
+    delivery_country = forms.ChoiceField(required=False, label="Country")
+    address_line_1 = forms.CharField(required=False, label="Address line 1")
+    address_line_2 = forms.CharField(required=False, label="Address line 2 (optional)")
+    city = forms.CharField(required=False, label="City")
+    state = forms.CharField(required=False, label="State, province, or region")
+    zip = forms.CharField(required=False, label="ZIP or postal code")
+    phone = forms.CharField(
+        required=False,
+        label="Phone number (optional)",
+        help_text="The carrier uses it for delivery outside the United States.",
+    )
+    shirt_size = forms.ChoiceField(required=False, label="Select your size")
+    shirt_color = forms.ChoiceField(required=False)
+    cover_shipping = forms.BooleanField(required=False)
 
     def clean(self):
         cleaned_data = super().clean()

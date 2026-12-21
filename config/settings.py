@@ -156,6 +156,7 @@ INSTALLED_APPS += [
     "asciidoctor_sandbox",
     "release_tools",
     "donations",
+    "printful",
 ]
 
 # django-pattern-library settings (used by storybook-django)

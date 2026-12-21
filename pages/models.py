@@ -61,6 +61,7 @@ from pages.mixins import BasePage
 from pages.notifications import mark_post_seen, mark_posts_seen
 from pages.tasks import send_donation_receipt
 
+
 from news.constants import DESCRIPTION_SUMMARY_MAX_LENGTH
 from news.tasks import summary_dispatcher
 from news.tasks import set_thumbnail_for_video_page
@@ -774,6 +775,7 @@ class DonationPage(BasePage):
     )
 
     content_panels = BasePage.content_panels + [
+        "image",
         "header_text",
         "donation_product_id",
         "legal_copy",
