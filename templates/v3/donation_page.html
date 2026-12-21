@@ -179,7 +179,11 @@
                                 Thank you shirts are offered with personal gifts, so this gift will not include one.
                             </p>
                             {# THANK YOU SHIRT: shown for gifts of $100 or more that are not on behalf of an organization #}
-                            <div class="donation__shirt-section" x-ref="shirtSection">
+                            {# Any change to the address or shirt asks for a new shipping quote #}
+                            <div class="donation__shirt-section"
+                                 x-ref="shirtSection"
+                                 @change="refreshShipping()"
+                                 @field-change.window="refreshShipping()">
                                 <div class="donation__highlight donation__highlight--orange">
                                     <p class="donation__highlight-lead">
                                         To show our gratitude, we would like to send you an embroidered Boost T-shirt.
@@ -200,7 +204,63 @@
                                     </div>
                                     <div class="donation__row">
                                         {% include "v3/includes/_field_include.html" with bound_field=donation_form.city alpine_error="errors.fields.city" %}
-                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.state alpine_error="errors.fields.state" %}
+                                        {% comment %}
+                                            State: a dropdown of the chosen country's states when Printful lists
+                                            them (US, CA, AU, ...), otherwise free text. Only one of the two is
+                                            rendered, so only one "state" value is submitted. The label is "State"
+                                            for the US and "Province or Territory" for other countries with a list.
+                                        {% endcomment %}
+                                        <div class="field donation__state"
+                                             x-data="{
+                                                 country: '{{ donation_form.delivery_country.value|default:''|escapejs }}',
+                                                 state: '{{ donation_form.state.value|default:''|escapejs }}',
+                                                 get states() { return window.donationStateOptions[this.country] || []; },
+                                                 get label() {
+                                                     if (this.country === 'US') return 'State';
+                                                     return this.states.length ? 'Province or Territory' : '{{ donation_form.state.label|escapejs }}';
+                                                 }
+                                             }"
+                                             @field-change.window="if ($event.detail.name === '{{ donation_form.delivery_country.html_name }}' && $event.detail.value !== country) { country = $event.detail.value; state = ''; }"
+                                             :class="{ 'field--error': errors.fields.state }">
+                                            <div class="field__label-row">
+                                                <label class="field__label" for="field-{{ donation_form.state.html_name }}" x-text="label">{{ donation_form.state.label }}</label>
+                                            </div>
+                                            <template x-if="states.length">
+                                                <select class="field__select"
+                                                        id="field-{{ donation_form.state.html_name }}"
+                                                        name="{{ donation_form.state.html_name }}"
+                                                        autocomplete="address-level1"
+                                                        x-model="state"
+                                                        :aria-invalid="!!errors.fields.state"
+                                                        :aria-describedby="errors.fields.state ? 'field-{{ donation_form.state.html_name }}-error' : null">
+                                                    <option value="">--</option>
+                                                    <template x-for="[code, name] in states" :key="code">
+                                                        <option :value="code" x-text="name" :selected="code === state"></option>
+                                                    </template>
+                                                </select>
+                                            </template>
+                                            <template x-if="!states.length">
+                                                <div class="field__control">
+                                                    <input class="field__input"
+                                                           type="text"
+                                                           id="field-{{ donation_form.state.html_name }}"
+                                                           name="{{ donation_form.state.html_name }}"
+                                                           autocomplete="address-level1"
+                                                           x-model="state"
+                                                           :aria-invalid="!!errors.fields.state"
+                                                           :aria-describedby="errors.fields.state ? 'field-{{ donation_form.state.html_name }}-error' : null">
+                                                </div>
+                                            </template>
+                                            <div class="field__error-container">
+                                                <p class="field__error"
+                                                   id="field-{{ donation_form.state.html_name }}-error"
+                                                   role="alert"
+                                                   aria-live="polite"
+                                                   style="display: none"
+                                                   x-show="errors.fields.state"
+                                                   x-text="errors.fields.state"></p>
+                                            </div>
+                                        </div>
                                         {% include "v3/includes/_field_include.html" with bound_field=donation_form.zip alpine_error="errors.fields.zip" %}
                                     </div>
                                     <div class="donation__row donation__row--full">
@@ -264,7 +324,12 @@
                                                 <span class="checkbox__box" aria-hidden="true">
                                                     {% include "includes/icon.html" with icon_name="check" icon_class="checkbox__check" %}
                                                 </span>
-                                                <span class="checkbox__label">I would like to add the shipping cost to my gift. <em class="donation__em">Shipping is not tax-deductible.</em></span>
+                                                <span class="checkbox__label">
+                                                    {# The amount appears once the address is complete enough to quote #}
+                                                    <span x-show="!shippingQuote">I would like to add the shipping cost to my gift.</span>
+                                                    <span x-show="shippingQuote" style="display: none">I would like to add <strong x-text="shippingQuote"></strong> to my gift to cover shipping.</span>
+                                                    <em class="donation__em">Shipping is not tax-deductible.</em>
+                                                </span>
                                             </label>
                                             <p class="donation__error" role="alert" x-show="errors.fields.cover_shipping" x-text="errors.fields.cover_shipping"></p>
                                         </div>
@@ -296,7 +361,7 @@
                                     </tr>
                                     <tr class="donation__totals-ship">
                                         <th scope="row">Shipping included (not tax-deductible)</th>
-                                        <td>Added for your address</td>
+                                        <td x-text="shippingQuote || 'Added for your address'">Added for your address</td>
                                     </tr>
                                     <tr>
                                         <th scope="row">Tax-deductible amount</th>
@@ -396,7 +461,11 @@
             </section>
         </div>
     </div>
+    {{ donation_form.state_options|json_script:"donation-state-options" }}
     <script>
+        // {country code: [[state code, state name], ...]} for the state dropdown
+        window.donationStateOptions = JSON.parse(document.getElementById("donation-state-options").textContent);
+
         window.createDonationForm = function ()
         {
             const stripe = Stripe("{{public_key}}");
@@ -409,10 +478,48 @@
                 "{{ donation_form.shirt_color.html_name }}",
                 "{{ donation_form.cover_shipping.html_name }}",
             ];
+            // Fields that must be filled before shipping can be quoted
+            const SHIPPING_QUOTE_FIELDS = [
+                "{{ donation_form.delivery_country.html_name }}", "{{ donation_form.address_line_1.html_name }}",
+                "{{ donation_form.city.html_name }}", "{{ donation_form.zip.html_name }}",
+            ];
             const elements = stripe.elements({mode: 'setup', currency: 'usd', allowedPaymentMethodTypes: ['card'], paymentMethodCreation: 'manual'});
             return {
                 errors: {custom_amount: "", form: "", fields: {}},
                 submitting: false,
+                shippingQuote: "",
+                quoteTimer: null,
+                quoteRequest: 0,
+                // Wait for the donor to pause, then quote the address entered so far
+                refreshShipping() {
+                    clearTimeout(this.quoteTimer);
+                    this.quoteTimer = setTimeout(() => this.fetchShippingQuote(), 400);
+                },
+                async fetchShippingQuote() {
+                    const form = document.getElementById("donation-form");
+                    const entered = new FormData(form);
+                    const filled = (name) => (entered.get(name) || "").trim() !== "";
+                    // A state is needed only where the page shows a state dropdown
+                    const needsState = form.querySelector('select[name="{{ donation_form.state.html_name }}"]');
+                    const request = ++this.quoteRequest;
+                    if (!SHIPPING_QUOTE_FIELDS.every(filled) || (needsState && !filled("{{ donation_form.state.html_name }}"))) {
+                        this.shippingQuote = "";
+                        return;
+                    }
+                    const body = new FormData();
+                    body.append("csrfmiddlewaretoken", entered.get("csrfmiddlewaretoken"));
+                    for (const name of [...SHIRT_FIELDS, "{{ donation_form.email.html_name }}"]) {
+                        if (entered.has(name)) body.append(name, entered.get(name));
+                    }
+                    try {
+                        const response = await fetch("{% url 'shipping_estimate' %}", {method: "POST", body});
+                        const json = await response.json();
+                        // Ignore answers to older requests
+                        if (request === this.quoteRequest) this.shippingQuote = response.ok ? json.shipping : "";
+                    } catch {
+                        if (request === this.quoteRequest) this.shippingQuote = "";
+                    }
+                },
                 init() {
                     const payment = elements.create('payment');
                     payment.mount("#payment-element");

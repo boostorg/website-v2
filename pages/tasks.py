@@ -109,17 +109,19 @@ def create_printful_shirt_order(self, external_id, recipient, template_id, varia
     Create the Printful order for a donor's thank you shirt.
 
     The arguments come from DonationForm.shirt_order, which the form has
-    already checked with Printful. The order is created as a draft: confirm it
-    in the Printful dashboard to send it for fulfillment (confirming charges
-    the Printful account). `external_id` (the donation's uuid) makes the order
-    unique, so a retry can't create a second one. Retries only on Printful
-    server errors, rate limits and network failures; a rejected order is
-    logged.
+    already checked with Printful. With DEBUG off the order is confirmed, so
+    Printful charges the account and sends it for fulfillment straight away.
+    With DEBUG on it is only a draft, which can be confirmed or deleted in the
+    Printful dashboard. `external_id` (the donation's uuid) makes the order
+    unique, so a retry can't create or charge for a second one. Retries only
+    on Printful server errors, rate limits and network failures; a rejected
+    order is logged.
     """
     import requests
 
     from printful.printful import PrintfulAPIClient, PrintfulAPIError
 
+    confirm = not settings.DEBUG
     try:
         result = PrintfulAPIClient().create_order(
             recipient=recipient,
@@ -131,6 +133,7 @@ def create_printful_shirt_order(self, external_id, recipient, template_id, varia
                 }
             ],
             external_id=external_id,
+            confirm=confirm,
         )
     except PrintfulAPIError as e:
         if e.status_code == 429 or e.status_code >= 500:
@@ -141,5 +144,10 @@ def create_printful_shirt_order(self, external_id, recipient, template_id, varia
         raise self.retry(exc=e, countdown=60 * (self.request.retries + 1))
 
     order_id = result.get("result", {}).get("id")
-    logger.info("Printful shirt order %s created as draft %s", external_id, order_id)
+    logger.info(
+        "Printful shirt order %s created as %s order %s",
+        external_id,
+        "a confirmed" if confirm else "a draft",
+        order_id,
+    )
     return order_id

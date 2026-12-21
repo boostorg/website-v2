@@ -30,6 +30,13 @@ class DonationForm(forms.Form):
         self.printful_states = {
             x.get("code"): x.get("states") or [] for x in printful_countries
         }
+        # {country code: [[state code, state name], ...]} for the countries
+        # that have states; the page swaps the state input for a dropdown
+        self.state_options = {
+            code: [[x.get("code"), x.get("name")] for x in states]
+            for code, states in self.printful_states.items()
+            if states
+        }
         shirt = AvailableShirt.objects.first()
         shirt_result = client.get_product_template(shirt.printful_id).get("result", {})
         self.shirt_template = shirt_result
@@ -186,87 +193,21 @@ class DonationForm(forms.Form):
         ):
             return
 
-        for name, message in self.SHIRT_REQUIRED_FIELDS.items():
-            if not (data.get(name) or "").strip():
-                self.add_error(name, message)
-
-        # Printful needs a state code for some countries (US, CA, AU, ...).
-        # Accept the code or the full name, in any case.
-        country_code = data.get("delivery_country")
-        states = self.printful_states.get(country_code) or []
-        state = (data.get("state") or "").strip()
-        state_code = None
-        if states:
-            wanted = state.casefold()
-            state_code = next(
-                (
-                    x.get("code")
-                    for x in states
-                    if wanted
-                    in (
-                        (x.get("code") or "").casefold(),
-                        (x.get("name") or "").casefold(),
-                    )
-                ),
-                None,
-            )
-            if not state:
-                self.add_error("state", "Enter the state, province, or region.")
-            elif not state_code:
-                self.add_error("state", "Enter a valid state, province, or region.")
-
-        zip_pattern = self.SHIRT_ZIP_PATTERNS.get(country_code)
-        zip_code = (data.get("zip") or "").strip()
-        if zip_pattern and zip_code and not re.fullmatch(zip_pattern, zip_code):
-            self.add_error("zip", "Enter a valid ZIP or postal code.")
-        if self.errors:
+        errors = self._shirt_address_errors(data, self.SHIRT_REQUIRED_FIELDS)
+        for name, message in errors.items():
+            self.add_error(name, message)
+        if errors:
             return
 
-        recipient = {
-            "name": data["delivery_name"].strip(),
-            "address1": data["address_line_1"].strip(),
-            "city": data["city"].strip(),
-            "country_code": country_code,
-            "zip": data["zip"].strip(),
-            "email": data.get("email"),
-        }
-        if address2 := (data.get("address_line_2") or "").strip():
-            recipient["address2"] = address2
-        if phone := (data.get("phone") or "").strip():
-            recipient["phone"] = phone
-        if state_code:
-            recipient["state_code"] = state_code
-        elif state:
-            recipient["state_name"] = state
-
-        client = PrintfulAPIClient()
+        recipient = self._shirt_recipient(data)
         template_id = self.shirt_template.get("id")
         try:
-            variant_id = client.get_product_template_variant_id(
-                self.shirt_template, data["shirt_size"], data["shirt_color"]
+            variant_id, costs = self._quote_shirt(
+                recipient, data["shirt_size"], data["shirt_color"]
             )
             if not variant_id:
                 self.add_error("shirt_size", "This size isn't available in that color.")
                 return
-            # Ask Printful to price the order: it rejects addresses it can't
-            # ship to, and gives the shipping cost the donor may choose to cover
-            costs = {}
-            if client.store_id:
-                estimate = client.estimate_order_costs(
-                    recipient,
-                    [
-                        {
-                            "variant_id": variant_id,
-                            "product_template_id": template_id,
-                            "quantity": 1,
-                        }
-                    ],
-                )
-                costs = estimate.get("result", {}).get("costs") or {}
-            else:
-                logger.warning(
-                    "PRINTFUL_STORE_ID is not set; shirt address not verified"
-                )
             if data.get("cover_shipping"):
                 if costs.get("shipping") is None:
                     self.add_error(
@@ -297,6 +238,159 @@ class DonationForm(forms.Form):
             "template_id": template_id,
             "variant_id": variant_id,
         }
+
+    # Fields needed to quote shipping (the name and shirt choice are not)
+    SHIPPING_QUOTE_REQUIRED_FIELDS = {
+        "delivery_country": "Choose a country.",
+        "address_line_1": "Enter the street address.",
+        "city": "Enter the city.",
+        "zip": "Enter the ZIP or postal code.",
+    }
+
+    def quote_shipping(self, data):
+        """
+        Quote the shirt's shipping for the address in `data` (the raw POST).
+
+        Uses the same checks and the same Printful estimate as the donation
+        itself, so the quote is what "cover shipping" would add to the charge.
+        Size and color are optional here; without them the template's first
+        ones are used. Returns (http status, JSON payload): either
+        {"shipping_cents": 535, "shipping": "$5.35"} or {"errors": {...}}.
+        """
+        data = {key: (data.get(key) or "").strip() for key in self.SHIRT_FIELDS}
+        errors = self._shirt_address_errors(data, self.SHIPPING_QUOTE_REQUIRED_FIELDS)
+        if errors:
+            return 400, {"errors": errors}
+
+        size = data["shirt_size"] or next(
+            iter(self.shirt_template.get("sizes") or []), ""
+        )
+        colors = self.shirt_template.get("colors") or [{}]
+        color = data["shirt_color"] or (colors[0].get("color_codes") or [""])[0]
+        recipient = self._shirt_recipient(data)
+        try:
+            variant_id, costs = self._quote_shirt(recipient, size, color)
+        except PrintfulAPIError as e:
+            if 400 <= e.status_code < 500 and e.status_code != 429:
+                return 400, {"errors": {"__all__": e.message}}
+            logger.warning("Printful shipping quote failed: %s", e)
+            return 503, {"errors": {"__all__": self.SHIRT_SUPPLIER_UNAVAILABLE}}
+        except requests.RequestException as e:
+            logger.warning("Printful unreachable for shipping quote: %s", e)
+            return 503, {"errors": {"__all__": self.SHIRT_SUPPLIER_UNAVAILABLE}}
+        if not variant_id:
+            return 400, {
+                "errors": {"shirt_size": "This size isn't available in that color."}
+            }
+        if costs.get("shipping") is None:
+            return 503, {
+                "errors": {"__all__": "Shipping can't be calculated right now."}
+            }
+        cents = round(float(costs["shipping"]) * 100)
+        return 200, {"shipping_cents": cents, "shipping": f"${cents / 100:,.2f}"}
+
+    # Every shipping and shirt field the page can send
+    SHIRT_FIELDS = (
+        "delivery_name",
+        "delivery_country",
+        "address_line_1",
+        "address_line_2",
+        "city",
+        "state",
+        "zip",
+        "phone",
+        "email",
+        "shirt_size",
+        "shirt_color",
+    )
+
+    def _shirt_address_errors(self, data, required):
+        """{field: message} for missing or invalid shipping details."""
+        errors = {
+            name: message
+            for name, message in required.items()
+            if not (data.get(name) or "").strip()
+        }
+
+        # For countries with a state list (US, CA, AU, ...) the page shows a
+        # dropdown of state codes, and the code must belong to that country.
+        country_code = data.get("delivery_country")
+        states = self.printful_states.get(country_code) or []
+        state = (data.get("state") or "").strip()
+        if states and not self._state_code(country_code, state):
+            # Same wording as the field's label on the page
+            kind = "state" if country_code == "US" else "province or territory"
+            if not state:
+                errors["state"] = f"Choose a {kind}."
+            else:
+                country_name = dict(self.fields["delivery_country"].choices).get(
+                    country_code, country_code
+                )
+                errors["state"] = f"Choose a {kind} in {country_name}."
+
+        zip_pattern = self.SHIRT_ZIP_PATTERNS.get(country_code)
+        zip_code = (data.get("zip") or "").strip()
+        if zip_pattern and zip_code and not re.fullmatch(zip_pattern, zip_code):
+            errors["zip"] = "Enter a valid ZIP or postal code."
+        return errors
+
+    def _state_code(self, country_code, state):
+        """The country's state code matching `state`, or None."""
+        states = self.printful_states.get(country_code) or []
+        return next((x["code"] for x in states if x.get("code") == state.upper()), None)
+
+    def _shirt_recipient(self, data):
+        """Printful recipient dict for shipping details that passed the checks."""
+        country_code = data["delivery_country"]
+        state = (data.get("state") or "").strip()
+        recipient = {
+            # The name isn't needed to price shipping, but Printful requires one
+            "name": (data.get("delivery_name") or "").strip() or "Shirt recipient",
+            "address1": data["address_line_1"].strip(),
+            "city": data["city"].strip(),
+            "country_code": country_code,
+            "zip": data["zip"].strip(),
+        }
+        if email := (data.get("email") or "").strip():
+            recipient["email"] = email
+        if address2 := (data.get("address_line_2") or "").strip():
+            recipient["address2"] = address2
+        if phone := (data.get("phone") or "").strip():
+            recipient["phone"] = phone
+        if state_code := self._state_code(country_code, state):
+            recipient["state_code"] = state_code
+        elif state:
+            recipient["state_name"] = state
+        return recipient
+
+    def _quote_shirt(self, recipient, size, color):
+        """
+        (variant id, Printful cost estimate) for the shirt sent to `recipient`.
+
+        The variant id is None if the template has no such size and color, and
+        the costs are empty without a store id. Raises PrintfulAPIError (an
+        address Printful won't ship to is a 4xx) or a requests error.
+        """
+        client = PrintfulAPIClient()
+        variant_id = client.get_product_template_variant_id(
+            self.shirt_template, size, color
+        )
+        if not variant_id:
+            return None, {}
+        if not client.store_id:
+            logger.warning("PRINTFUL_STORE_ID is not set; shirt address not verified")
+            return variant_id, {}
+        estimate = client.estimate_order_costs(
+            recipient,
+            [
+                {
+                    "variant_id": variant_id,
+                    "product_template_id": self.shirt_template.get("id"),
+                    "quantity": 1,
+                }
+            ],
+        )
+        return variant_id, estimate.get("result", {}).get("costs") or {}
 
     def save(self):
         data = self.cleaned_data

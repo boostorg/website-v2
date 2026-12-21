@@ -102,7 +102,7 @@ SHIRT_TEMPLATE = {
         {"color_name": "White", "color_codes": ["#ffffff"]},
     ],
 }
-VARIANTS = {("M", "#0b0b0b"): 8924, ("L", "#ffffff"): 4013}
+VARIANTS = {("S", "#0b0b0b"): 8923, ("M", "#0b0b0b"): 8924, ("L", "#ffffff"): 4013}
 
 
 @pytest.fixture
@@ -116,6 +116,11 @@ def printful_client():
                 "code": "US",
                 "name": "United States",
                 "states": [{"code": "TX", "name": "Texas"}],
+            },
+            {
+                "code": "CA",
+                "name": "Canada",
+                "states": [{"code": "ON", "name": "Ontario"}],
             },
             {"code": "DE", "name": "Germany", "states": None},
         ]
@@ -319,7 +324,7 @@ SHIPPING = {
     "address_line_1": "1 Main St",
     "address_line_2": "",
     "city": "Austin",
-    "state": "Texas",
+    "state": "TX",
     "zip": "78701",
     "phone": "",
     "shirt_size": "M",
@@ -347,9 +352,18 @@ def test_shirt_order_is_created_after_payment(
     assert kwargs["items"] == [
         {"variant_id": 8924, "product_template_id": 112129652, "quantity": 1}
     ]
-    assert kwargs["recipient"]["state_code"] == "TX"  # full state name accepted
+    assert kwargs["recipient"]["state_code"] == "TX"
     assert kwargs["recipient"]["name"] == "Ada Lovelace"
-    assert "confirm" not in kwargs  # created as a draft
+
+
+@pytest.mark.parametrize("debug, confirmed", [(False, True), (True, False)])
+def test_shirt_order_is_confirmed_only_when_debug_is_off(
+    client, donation_page, printful_client, settings, debug, confirmed
+):
+    # Confirming sends the order for fulfillment and charges the Printful account
+    settings.DEBUG = debug
+    assert post_shirt(client).status_code == 200
+    assert printful_client.create_order.call_args.kwargs["confirm"] is confirmed
 
 
 def test_covered_shipping_is_charged_but_not_recorded_as_gift(
@@ -404,8 +418,11 @@ def test_missing_shipping_fields_refuse_the_donation(
 @pytest.mark.parametrize(
     "field, value, message",
     [
-        ("state", "Nowhere", "Enter a valid state, province, or region."),
-        ("state", "", "Enter the state, province, or region."),
+        ("state", "", "Choose a state."),
+        ("state", "XX", "Choose a state in United States."),
+        # a state from another country, and a full name instead of the code
+        ("state", "ON", "Choose a state in United States."),
+        ("state", "Texas", "Choose a state in United States."),
         ("zip", "ABCDE", "Enter a valid ZIP or postal code."),
         ("shirt_size", "L", "This size isn't available in that color."),
     ],
@@ -417,6 +434,29 @@ def test_incorrect_shipping_details_refuse_the_donation(
     assert response.status_code == 400
     assert response.json()["errors"][field] == [message]
     stripe_client.v1.payment_intents.create.assert_not_called()
+
+
+def test_state_dropdown_options_are_given_per_country(client, donation_page):
+    response = client.get("/donations/")
+    options = response.context["donation_form"].state_options
+    assert options == {"US": [["TX", "Texas"]], "CA": [["ON", "Ontario"]]}
+    assert b'id="donation-state-options"' in response.content
+
+
+def test_province_error_wording_outside_the_us(client, donation_page):
+    response = post_shirt(client, delivery_country="CA", state="TX", zip="K1A 0B1")
+    assert response.status_code == 400
+    assert response.json()["errors"]["state"] == [
+        "Choose a province or territory in Canada."
+    ]
+
+
+def test_state_code_in_another_case_is_accepted(client, donation_page, printful_client):
+    response = post_shirt(client, delivery_country="CA", state="on", zip="K1A 0B1")
+    assert response.status_code == 200
+    assert (
+        printful_client.create_order.call_args.kwargs["recipient"]["state_code"] == "ON"
+    )
 
 
 def test_country_without_states_takes_free_text_region(
@@ -480,6 +520,88 @@ def test_rejected_printful_order_keeps_the_donation(
     response = post_shirt(client)
     assert response.status_code == 200
     assert CharitableDonation.objects.exists()
+
+
+# ---------- shipping quote endpoint
+
+QUOTE_ADDRESS = {
+    "delivery_country": "US",
+    "address_line_1": "1 Main St",
+    "city": "Austin",
+    "state": "TX",
+    "zip": "78701",
+}
+
+
+def quote(client, **extra):
+    return client.post("/donations/shipping-estimate/", {**QUOTE_ADDRESS, **extra})
+
+
+def test_shipping_quote_for_a_complete_address(client, donation_page, printful_client):
+    response = quote(client, shirt_size="M", shirt_color="#0b0b0b")
+    assert response.status_code == 200
+    assert response.json() == {"shipping_cents": 535, "shipping": "$5.35"}
+    recipient, items = printful_client.estimate_order_costs.call_args.args
+    assert recipient["state_code"] == "TX" and recipient["zip"] == "78701"
+    assert items[0]["variant_id"] == 8924
+
+
+def test_shipping_quote_without_a_shirt_uses_the_first_size_and_color(
+    client, donation_page, printful_client
+):
+    assert quote(client).status_code == 200
+    items = printful_client.estimate_order_costs.call_args.args[1]
+    assert items[0]["variant_id"] == 8923  # S, Black Heather
+
+
+def test_shipping_quote_matches_the_covered_shipping_charge(
+    client, donation_page, stripe_client
+):
+    quoted = quote(client, shirt_size="M", shirt_color="#0b0b0b").json()
+    post_shirt(client, cover_shipping="on")
+    assert charged(stripe_client) == 10000 + quoted["shipping_cents"]
+
+
+def test_shipping_quote_needs_the_address(client, donation_page, printful_client):
+    response = quote(client, city="", zip="")
+    assert response.status_code == 400
+    assert response.json()["errors"] == {
+        "city": "Enter the city.",
+        "zip": "Enter the ZIP or postal code.",
+    }
+    printful_client.estimate_order_costs.assert_not_called()
+
+
+def test_shipping_quote_checks_the_state(client, donation_page):
+    response = quote(client, state="ON")
+    assert response.status_code == 400
+    assert response.json()["errors"]["state"] == "Choose a state in United States."
+
+
+def test_shipping_quote_for_an_address_printful_refuses(
+    client, donation_page, printful_client
+):
+    printful_client.estimate_order_costs.side_effect = PrintfulAPIError(
+        400, "Recipient: Shipping address state and ZIP code don't match."
+    )
+    response = quote(client)
+    assert response.status_code == 400
+    assert "don't match" in response.json()["errors"]["__all__"]
+
+
+def test_shipping_quote_when_printful_is_down(client, donation_page, printful_client):
+    printful_client.estimate_order_costs.side_effect = PrintfulAPIError(503, "down")
+    assert quote(client).status_code == 503
+
+
+def test_shipping_quotes_are_cached(client, donation_page, printful_client):
+    quote(client)
+    quote(client, address_line_1="2 Other St")  # same country, state and ZIP
+    assert printful_client.estimate_order_costs.call_count == 1
+
+
+def test_shipping_quote_is_post_only(client, donation_page):
+    assert client.get("/donations/shipping-estimate/").status_code == 405
 
 
 # ---------- buttons
