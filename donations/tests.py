@@ -1,6 +1,7 @@
-"""Donation page view tests. The Stripe client is mocked, so no keys or network are needed.
+"""Donation page view tests. The Stripe and Printful clients are mocked, so no keys or
+network are needed.
 
-Run: docker compose exec web pytest pages/tests/test_donation_page.py
+Run: docker compose exec web pytest donations/tests.py
 """
 
 from types import SimpleNamespace as NS
@@ -14,10 +15,13 @@ from waffle.testutils import override_flag
 from core.blocks import ButtonBlock, LinkValue
 from donations.models import CharitableDonation
 from pages.models import DonationPage
+from printful.models import AvailableShirt
+from printful.printful import PrintfulAPIError
 
 PRICES = [
     {"id": "price_50", "unit_amount": 5000, "custom_unit_amount": None},
     {"id": "price_other", "unit_amount": None, "custom_unit_amount": {"minimum": 1000}},
+    {"id": "price_100", "unit_amount": 10000, "custom_unit_amount": None},
 ]
 
 
@@ -66,8 +70,12 @@ def stripe_client():
         return NS(**price)
 
     client.v1.prices.retrieve.side_effect = retrieve
-    client.v1.payment_intents.create.return_value = NS(
-        id="pi_1", amount=5000, status="succeeded", client_secret="pi_1_secret"
+    # Echo the amount charged, like Stripe does
+    client.v1.payment_intents.create.side_effect = lambda params: NS(
+        id="pi_1",
+        amount=params["amount"],
+        status="succeeded",
+        client_secret="pi_1_secret",
     )
     client.v1.payment_methods.retrieve.return_value = NS(
         card=NS(last4="4242", display_brand="visa")
@@ -85,15 +93,60 @@ def eager_celery(settings):
     app.conf.task_always_eager = settings.CELERY_TASK_ALWAYS_EAGER
 
 
+SHIRT_TEMPLATE = {
+    "id": 112129652,
+    "product_id": 71,
+    "sizes": ["S", "M", "L"],
+    "colors": [
+        {"color_name": "Black Heather", "color_codes": ["#0b0b0b"]},
+        {"color_name": "White", "color_codes": ["#ffffff"]},
+    ],
+}
+VARIANTS = {("M", "#0b0b0b"): 8924, ("L", "#ffffff"): 4013}
+
+
 @pytest.fixture
-def donation_page(wagtail_home, wagtail_site, stripe_client):
+def printful_client():
+    """One mocked PrintfulAPIClient for the form and the order task."""
+    client = mock.Mock()
+    client.store_id = 1
+    client.get_countries.return_value = {
+        "result": [
+            {
+                "code": "US",
+                "name": "United States",
+                "states": [{"code": "TX", "name": "Texas"}],
+            },
+            {"code": "DE", "name": "Germany", "states": None},
+        ]
+    }
+    client.get_product_template.return_value = {"result": SHIRT_TEMPLATE}
+    client.get_product_template_variant_id.side_effect = (
+        lambda template, size, color: VARIANTS.get((size, color))
+    )
+    client.estimate_order_costs.return_value = {
+        "result": {"costs": {"subtotal": 16.91, "shipping": 5.35, "total": 31.14}}
+    }
+    client.create_order.return_value = {"result": {"id": 123}}
+    with (
+        mock.patch("pages.forms.PrintfulAPIClient", return_value=client),
+        mock.patch("printful.printful.PrintfulAPIClient", return_value=client),
+    ):
+        yield client
+
+
+@pytest.fixture
+def donation_page(wagtail_home, wagtail_site, stripe_client, printful_client, user):
+    AvailableShirt.objects.create(name="Boost shirt", printful_id="112129652")
     page = wagtail_home.add_child(
         instance=DonationPage(
             title="Give",
             slug="donations",
             donation_product_id="prod_1",
-            body=[],
+            header_text="Your gift keeps Boost free.",
             legal_copy="<p>501(c)(3)</p>",
+            testimonial_quote="Boost runs everywhere.",
+            testimonial_user=user,
         )
     )
     with override_flag("v3", active=True):
@@ -172,7 +225,7 @@ def test_requires_action_records_nothing_and_sends_no_receipt(
     client, donation_page, stripe_client, mailoutbox
 ):
     # A card that needs 3-D Secure: the charge has not happened yet.
-    stripe_client.v1.payment_intents.create.return_value = NS(
+    stripe_client.v1.payment_intents.create.side_effect = lambda params: NS(
         id="pi_2", amount=5000, status="requires_action", client_secret="pi_2_secret"
     )
     response = post(client)
@@ -256,6 +309,180 @@ def test_page_survives_stripe_outage(client, donation_page, stripe_client):
     stripe_client.v1.prices.list.side_effect = stripe.APIConnectionError("down")
     response = client.get("/donations/")
     assert response.status_code == 200
+
+
+# ---------- thank you shirt
+
+SHIPPING = {
+    "delivery_name": "Ada Lovelace",
+    "delivery_country": "US",
+    "address_line_1": "1 Main St",
+    "address_line_2": "",
+    "city": "Austin",
+    "state": "Texas",
+    "zip": "78701",
+    "phone": "",
+    "shirt_size": "M",
+    "shirt_color": "#0b0b0b",
+}
+
+
+def post_shirt(client, **extra):
+    return post(client, **{"price": "price_100", **SHIPPING, **extra})
+
+
+def charged(stripe_client):
+    return stripe_client.v1.payment_intents.create.call_args.args[0]["amount"]
+
+
+def test_shirt_order_is_created_after_payment(
+    client, donation_page, stripe_client, printful_client
+):
+    response = post_shirt(client)
+    assert response.status_code == 200
+    donation = CharitableDonation.objects.get()
+    assert charged(stripe_client) == 10000 and donation.amount == 10000
+    kwargs = printful_client.create_order.call_args.kwargs
+    assert kwargs["external_id"] == donation.uuid.hex
+    assert kwargs["items"] == [
+        {"variant_id": 8924, "product_template_id": 112129652, "quantity": 1}
+    ]
+    assert kwargs["recipient"]["state_code"] == "TX"  # full state name accepted
+    assert kwargs["recipient"]["name"] == "Ada Lovelace"
+    assert "confirm" not in kwargs  # created as a draft
+
+
+def test_covered_shipping_is_charged_but_not_recorded_as_gift(
+    client, donation_page, stripe_client, mailoutbox
+):
+    response = post_shirt(client, cover_shipping="on")
+    assert response.status_code == 200
+    assert charged(stripe_client) == 10535
+    donation = CharitableDonation.objects.get()
+    assert donation.amount == 10000
+    assert "Gift amount: $100.00" in mailoutbox[0].body
+
+
+def test_no_shipping_fields_means_no_shirt(client, donation_page, printful_client):
+    response = post(client, price="price_100")
+    assert response.status_code == 200
+    printful_client.create_order.assert_not_called()
+
+
+def test_gift_under_100_ignores_shirt_fields(
+    client, donation_page, stripe_client, printful_client
+):
+    response = post_shirt(client, price="price_50", cover_shipping="on")
+    assert response.status_code == 200
+    assert charged(stripe_client) == 5000
+    printful_client.create_order.assert_not_called()
+
+
+def test_organization_gift_ignores_shirt_fields(
+    client, donation_page, stripe_client, printful_client
+):
+    response = post_shirt(client, giving_for_org="on", organization="Acme")
+    assert response.status_code == 200
+    assert charged(stripe_client) == 10000
+    printful_client.create_order.assert_not_called()
+
+
+def test_missing_shipping_fields_refuse_the_donation(
+    client, donation_page, stripe_client, printful_client
+):
+    response = post_shirt(client, zip="", shirt_size="", shirt_color="")
+    assert response.status_code == 400
+    errors = response.json()["errors"]
+    assert errors["zip"] == ["Enter the ZIP or postal code."]
+    assert errors["shirt_size"] == ["Choose a size."]
+    assert errors["shirt_color"] == ["Choose a shirt."]
+    stripe_client.v1.payment_intents.create.assert_not_called()
+    assert not CharitableDonation.objects.exists()
+    printful_client.create_order.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "field, value, message",
+    [
+        ("state", "Nowhere", "Enter a valid state, province, or region."),
+        ("state", "", "Enter the state, province, or region."),
+        ("zip", "ABCDE", "Enter a valid ZIP or postal code."),
+        ("shirt_size", "L", "This size isn't available in that color."),
+    ],
+)
+def test_incorrect_shipping_details_refuse_the_donation(
+    client, donation_page, stripe_client, field, value, message
+):
+    response = post_shirt(client, **{field: value})
+    assert response.status_code == 400
+    assert response.json()["errors"][field] == [message]
+    stripe_client.v1.payment_intents.create.assert_not_called()
+
+
+def test_country_without_states_takes_free_text_region(
+    client, donation_page, printful_client
+):
+    response = post_shirt(client, delivery_country="DE", state="Berlin", zip="10115")
+    assert response.status_code == 200
+    recipient = printful_client.create_order.call_args.kwargs["recipient"]
+    assert recipient["country_code"] == "DE" and recipient["state_name"] == "Berlin"
+
+
+def test_address_printful_cannot_ship_to_refuses_the_donation(
+    client, donation_page, stripe_client, printful_client
+):
+    printful_client.estimate_order_costs.side_effect = PrintfulAPIError(
+        400, "Recipient: Shipping address state and ZIP code don't match."
+    )
+    response = post_shirt(client)
+    assert response.status_code == 400
+    assert "state and ZIP code don't match" in error_text(response)
+    stripe_client.v1.payment_intents.create.assert_not_called()
+
+
+def test_printful_outage_refuses_the_shirt_donation(
+    client, donation_page, stripe_client, printful_client
+):
+    printful_client.estimate_order_costs.side_effect = PrintfulAPIError(503, "down")
+    response = post_shirt(client)
+    assert response.status_code == 400
+    assert "couldn't reach our shirt supplier" in error_text(response)
+    stripe_client.v1.payment_intents.create.assert_not_called()
+
+
+def test_cover_shipping_without_a_quote_refuses_the_donation(
+    client, donation_page, stripe_client, printful_client
+):
+    printful_client.store_id = None  # no store: Printful can't quote shipping
+    response = post_shirt(client, cover_shipping="on")
+    assert response.status_code == 400
+    assert (
+        "couldn't calculate shipping" in response.json()["errors"]["cover_shipping"][0]
+    )
+    stripe_client.v1.payment_intents.create.assert_not_called()
+
+
+def test_unconfirmed_payment_places_no_shirt_order(
+    client, donation_page, stripe_client, printful_client
+):
+    stripe_client.v1.payment_intents.create.side_effect = lambda params: NS(
+        id="pi_2", amount=10000, status="requires_action", client_secret="pi_2_secret"
+    )
+    post_shirt(client)
+    printful_client.create_order.assert_not_called()
+
+
+def test_rejected_printful_order_keeps_the_donation(
+    client, donation_page, printful_client
+):
+    # The card is already charged by then; the order failure is only logged.
+    printful_client.create_order.side_effect = PrintfulAPIError(400, "Bad order")
+    response = post_shirt(client)
+    assert response.status_code == 200
+    assert CharitableDonation.objects.exists()
+
+
+# ---------- buttons
 
 
 @pytest.mark.parametrize(

@@ -59,7 +59,7 @@ from pages.feed import (
 from pages.forms import DonationForm
 from pages.mixins import BasePage
 from pages.notifications import mark_post_seen, mark_posts_seen
-from pages.tasks import send_donation_receipt
+from pages.tasks import create_printful_shirt_order, send_donation_receipt
 
 
 from news.constants import DESCRIPTION_SUMMARY_MAX_LENGTH
@@ -854,7 +854,9 @@ class DonationPage(BasePage):
                     donation = CharitableDonation.objects.create(
                         donation_name=f"{order.get("first_name")} {order.get("last_name")}",
                         email=order.get("email"),
-                        amount=order.get("amount"),
+                        # The gift alone: covered shirt shipping is charged too
+                        # but is not part of the (tax-deductible) gift
+                        amount=order.get("amount") - order.get("shipping_amount", 0),
                         stripe_payment_id=order.get("payment_intent_id"),
                         corporation_name=order.get("organization"),
                         giving_for_org=order.get("giving_for_org"),
@@ -869,6 +871,16 @@ class DonationPage(BasePage):
                     send_donation_receipt.delay(
                         donation.id, card_last_4, card_brand, email
                     )
+
+                    # Thank you shirt: only once the payment has gone through
+                    # (form validation already checked the shipping details)
+                    if (
+                        order.get("payment_intent_status") == "succeeded"
+                        and form.shirt_order
+                    ):
+                        create_printful_shirt_order.delay(
+                            external_id=donation.uuid.hex, **form.shirt_order
+                        )
 
                     return JsonResponse(
                         {

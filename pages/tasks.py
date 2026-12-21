@@ -101,3 +101,45 @@ def send_donation_receipt(donation_id, card_last_4, card_brand, email):
     )
     msg.attach_alternative(html_content, "text/html")
     msg.send()
+
+
+@shared_task(bind=True, max_retries=5)
+def create_printful_shirt_order(self, external_id, recipient, template_id, variant_id):
+    """
+    Create the Printful order for a donor's thank you shirt.
+
+    The arguments come from DonationForm.shirt_order, which the form has
+    already checked with Printful. The order is created as a draft: confirm it
+    in the Printful dashboard to send it for fulfillment (confirming charges
+    the Printful account). `external_id` (the donation's uuid) makes the order
+    unique, so a retry can't create a second one. Retries only on Printful
+    server errors, rate limits and network failures; a rejected order is
+    logged.
+    """
+    import requests
+
+    from printful.printful import PrintfulAPIClient, PrintfulAPIError
+
+    try:
+        result = PrintfulAPIClient().create_order(
+            recipient=recipient,
+            items=[
+                {
+                    "variant_id": variant_id,
+                    "product_template_id": template_id,
+                    "quantity": 1,
+                }
+            ],
+            external_id=external_id,
+        )
+    except PrintfulAPIError as e:
+        if e.status_code == 429 or e.status_code >= 500:
+            raise self.retry(exc=e, countdown=60 * (self.request.retries + 1))
+        logger.error("Printful shirt order %s rejected: %s", external_id, e)
+        return None
+    except requests.RequestException as e:
+        raise self.retry(exc=e, countdown=60 * (self.request.retries + 1))
+
+    order_id = result.get("result", {}).get("id")
+    logger.info("Printful shirt order %s created as draft %s", external_id, order_id)
+    return order_id

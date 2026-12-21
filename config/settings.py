@@ -893,3 +893,5 @@ STRIPE_PUBLIC_KEY = env("STRIPE_PUBLIC_KEY", "")
 
 # PRINTFUL SETTINGS
 PRINTFUL_API_TOKEN = env("PRINTFUL_API_TOKEN", "")
+# Store that receives orders; needed when the token can see more than one store
+PRINTFUL_STORE_ID = env("PRINTFUL_STORE_ID", None)

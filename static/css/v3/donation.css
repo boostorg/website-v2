@@ -557,6 +557,12 @@
     display: none;
 }
 
+.donation__center {
+    width: 100%;
+    margin: 0;
+    text-align: center;
+}
+
 /* Actions */
 .donation__actions {
     display: flex;

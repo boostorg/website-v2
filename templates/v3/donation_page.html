@@ -191,21 +191,21 @@
                                 <div class="donation__shirt-block">
                                     <h3 class="donation__subheading">Where should we send your shirt?</h3>
                                     <div class="donation__row">
-                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.delivery_name %}
-                                        {% include "v3/includes/_field_dropdown.html" with name=donation_form.delivery_country.html_name label=donation_form.delivery_country.label selected=donation_form.delivery_country.value options=donation_form.delivery_country.field.choices placeholder="--" extra_class="donation__country" only %}
+                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.delivery_name alpine_error="errors.fields.delivery_name" %}
+                                        {% include "v3/includes/_field_dropdown.html" with name=donation_form.delivery_country.html_name label=donation_form.delivery_country.label selected=donation_form.delivery_country.value options=donation_form.delivery_country.field.choices placeholder="--" extra_class="donation__country" alpine_error="errors.fields.delivery_country" only %}
                                     </div>
                                     <div class="donation__row">
-                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.address_line_1 %}
-                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.address_line_2 %}
+                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.address_line_1 alpine_error="errors.fields.address_line_1" %}
+                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.address_line_2 alpine_error="errors.fields.address_line_2" %}
                                     </div>
                                     <div class="donation__row">
-                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.city %}
-                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.state %}
-                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.zip %}
+                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.city alpine_error="errors.fields.city" %}
+                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.state alpine_error="errors.fields.state" %}
+                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.zip alpine_error="errors.fields.zip" %}
                                     </div>
                                     <div class="donation__row donation__row--full">
                                         <div class="donation__col">
-                                            {% include "v3/includes/_field_include.html" with bound_field=donation_form.phone %}
+                                            {% include "v3/includes/_field_include.html" with bound_field=donation_form.phone alpine_error="errors.fields.phone" %}
                                         </div>
                                     </div>
                                     <div class="donation__highlight donation__highlight--yellow donation__country-note">
@@ -249,9 +249,10 @@
                                             {% endfor %}
                                         </div>
                                         <p class="donation__shirts-legend" aria-hidden="true">Select your shirt</p>
+                                        <p class="donation__error donation__center" role="alert" x-show="errors.fields.shirt_color" x-text="errors.fields.shirt_color"></p>
                                     </fieldset>
                                     <div class="donation__shirt-side">
-                                        {% include "v3/includes/_field_dropdown.html" with name=donation_form.shirt_size.html_name label=donation_form.shirt_size.label selected=donation_form.shirt_size.value options=donation_form.shirt_size.field.choices placeholder="--" extra_class="donation__size" only %}
+                                        {% include "v3/includes/_field_dropdown.html" with name=donation_form.shirt_size.html_name label=donation_form.shirt_size.label selected=donation_form.shirt_size.value options=donation_form.shirt_size.field.choices placeholder="--" extra_class="donation__size" alpine_error="errors.fields.shirt_size" only %}
                                         <div>
                                             <label class="checkbox" for="checkbox-cover_shipping">
                                                 <input class="checkbox__input"
@@ -265,6 +266,7 @@
                                                 </span>
                                                 <span class="checkbox__label">I would like to add the shipping cost to my gift. <em class="donation__em">Shipping is not tax-deductible.</em></span>
                                             </label>
+                                            <p class="donation__error" role="alert" x-show="errors.fields.cover_shipping" x-text="errors.fields.cover_shipping"></p>
                                         </div>
                                         <div class="donation__highlight donation__highlight--yellow">
                                             <p>
@@ -409,10 +411,7 @@
             ];
             const elements = stripe.elements({mode: 'setup', currency: 'usd', allowedPaymentMethodTypes: ['card'], paymentMethodCreation: 'manual'});
             return {
-                errors:{
-                    'custom_amount': "",
-                    "stripe_errors": ""
-                },
+                errors: {custom_amount: "", form: "", fields: {}},
                 submitting: false,
                 init() {
                     const payment = elements.create('payment');
@@ -423,7 +422,7 @@
                     if (this.submitting) return;
                     const form = event.target;
                     this.submitting = true;
-                    this.errors = {custom_amount: "", form: ""};
+                    this.errors = {custom_amount: "", form: "", fields: {}};
                     try {
                         const {error: submitError} = await elements.submit();
                         if (submitError) return (this.errors.form = submitError.message);
@@ -446,7 +445,18 @@
                         }
                         const {custom_amount = [], ...others} = json.errors || {};
                         this.errors.custom_amount = custom_amount.join(" ");
-                        this.errors.form = [json.error, ...Object.values(others).flat()].filter(Boolean).join(" ");
+                        // Shipping and shirt errors show under their own fields
+                        const fields = {};
+                        for (const name of SHIRT_FIELDS) {
+                            if (others[name]) {
+                                fields[name] = others[name].join(" ");
+                                delete others[name];
+                            }
+                        }
+                        this.errors.fields = fields;
+                        const messages = [json.error, ...Object.values(others).flat()];
+                        if (Object.keys(fields).length) messages.push("Please check your shipping details above.");
+                        this.errors.form = messages.filter(Boolean).join(" ");
                     } finally {
                         this.submitting = false;
                     }
