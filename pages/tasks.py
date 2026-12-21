@@ -73,6 +73,14 @@ def send_post_published_email(page_id):
 
 @shared_task
 def send_donation_receipt(donation_id, card_last_4, card_brand, email):
+    """
+    Email the donor's receipt.
+
+    When the donor accepted a thank you shirt, the receipt discloses its
+    estimated value and the tax-deductible amount (the donation's `amount`)
+    alongside the full gift, as required when goods are given in return for a
+    contribution.
+    """
     from donations.models import CharitableDonation
 
     donation = CharitableDonation.objects.get(id=donation_id)
@@ -81,6 +89,9 @@ def send_donation_receipt(donation_id, card_last_4, card_brand, email):
         "order": donation,
         "card_last_4": card_last_4,
         "card_brand": str(card_brand).capitalize(),
+        "gift_amount": donation.display_gift_amount(),
+        "shirt_value": donation.display_shirt_value() if donation.shirt_value else "",
+        "deductible_amount": f"${donation.amount / 100:,.2f}",
     }
 
     text_content = render_to_string(

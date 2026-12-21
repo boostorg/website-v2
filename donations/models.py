@@ -11,7 +11,21 @@ class CharitableDonation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, editable=False)
     donation_name = models.CharField(max_length=255, editable=False)
     email = models.EmailField(editable=False)
-    amount = models.PositiveIntegerField(editable=False)
+    amount = models.PositiveIntegerField(
+        editable=False,
+        help_text="Tax-deductible amount in cents: the gift less the shirt's value.",
+    )
+    gift_amount = models.PositiveIntegerField(
+        editable=False,
+        help_text="Full gift in cents, before the shirt's value. Covered shipping "
+        "is not included.",
+    )
+    shirt_value = models.PositiveIntegerField(
+        default=0,
+        editable=False,
+        help_text="Estimated value in cents of the thank you shirt the donor "
+        "accepted; 0 without a shirt.",
+    )
     stripe_payment_id = models.CharField(max_length=255, editable=False)
     corporation_name = models.CharField(
         max_length=255, editable=False, blank=True, default=""
@@ -36,6 +50,12 @@ class CharitableDonation(models.Model):
         str_amount = str(self.amount)
         return f"${str_amount[:-2]}.{str_amount[-2:]}"
 
+    def display_gift_amount(self):
+        return f"${self.gift_amount / 100:,.2f}"
+
+    def display_shirt_value(self):
+        return f"${self.shirt_value / 100:,.2f}"
+
     def send_thank_you_email(self):
         pass
 
@@ -43,6 +63,8 @@ class CharitableDonation(models.Model):
         FieldPanel("created_at", read_only=True),
         FieldPanel("donation_name", read_only=True),
         FieldPanel("email", read_only=True),
+        FieldPanel("gift_amount", read_only=True),
+        FieldPanel("shirt_value", read_only=True),
         FieldPanel("amount", read_only=True),
         FieldPanel("stripe_payment_id", read_only=True),
         FieldPanel("corporation_name", read_only=True),

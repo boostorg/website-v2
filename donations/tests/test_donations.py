@@ -188,6 +188,7 @@ def test_success_records_saves_choices_and_emails(client, donation_page, mailout
     donation = CharitableDonation.objects.get()
     assert response.json()["redirect_url"] == f"/donations/{donation.uuid}/"
     assert donation.amount == 5000
+    assert donation.gift_amount == 5000 and donation.shirt_value == 0
     assert donation.donor_opt_out is True and donation.subscribe_mailing is True
     assert donation.giving_for_org is False
     assert len(mailoutbox) == 1 and mailoutbox[0].to == ["ada@example.com"]
@@ -346,7 +347,9 @@ def test_shirt_order_is_created_after_payment(
     response = post_shirt(client)
     assert response.status_code == 200
     donation = CharitableDonation.objects.get()
-    assert charged(stripe_client) == 10000 and donation.amount == 10000
+    # Charged the full gift; recorded as the deductible part (less the $25 shirt)
+    assert charged(stripe_client) == 10000 and donation.amount == 7500
+    assert donation.gift_amount == 10000 and donation.shirt_value == 2500
     kwargs = printful_client.create_order.call_args.kwargs
     assert kwargs["external_id"] == donation.uuid.hex
     assert kwargs["items"] == [
@@ -373,8 +376,50 @@ def test_covered_shipping_is_charged_but_not_recorded_as_gift(
     assert response.status_code == 200
     assert charged(stripe_client) == 10535
     donation = CharitableDonation.objects.get()
-    assert donation.amount == 10000
+    assert donation.amount == 7500  # $100 gift less the $25 shirt; no shipping
+    assert donation.gift_amount == 10000 and donation.shirt_value == 2500
     assert "Gift amount: $100.00" in mailoutbox[0].body
+
+
+def test_shirt_receipt_discloses_the_shirt_and_deductible_amount(
+    client, donation_page, mailoutbox
+):
+    post_shirt(client)
+    email = mailoutbox[0]
+    html = email.alternatives[0][0]
+    for body in (email.body, html):
+        assert "Your $100.00 gift funds" in body
+        assert "Gift amount: $100.00" in body
+        assert "Thank you shirt, estimated value: $25.00" in body
+        assert "Tax-deductible amount: $75.00" in body
+        assert "estimated fair market value of $25.00" in body
+        assert "No goods or services" not in body
+
+
+def test_receipt_without_a_shirt_is_unchanged(client, donation_page, mailoutbox):
+    post(client, price="price_100")
+    donation = CharitableDonation.objects.get()
+    assert donation.amount == donation.gift_amount == 10000
+    assert donation.shirt_value == 0
+    email = mailoutbox[0]
+    html = email.alternatives[0][0]
+    for body in (email.body, html):
+        assert "Gift amount: $100.00" in body
+        assert "No goods or services were provided" in body
+        assert "Thank you shirt" not in body and "Tax-deductible amount" not in body
+
+
+def test_unconfirmed_shirt_gift_records_the_full_amount(
+    client, donation_page, stripe_client
+):
+    # Only a completed payment accepts the shirt
+    stripe_client.v1.payment_intents.create.side_effect = lambda params: NS(
+        id="pi_3", amount=10000, status="processing", client_secret="pi_3_secret"
+    )
+    post_shirt(client)
+    donation = CharitableDonation.objects.get()
+    assert donation.amount == donation.gift_amount == 10000
+    assert donation.shirt_value == 0
 
 
 def test_no_shipping_fields_means_no_shirt(client, donation_page, printful_client):
@@ -533,8 +578,12 @@ QUOTE_ADDRESS = {
 }
 
 
-def quote(client, **extra):
-    return client.post("/donations/shipping-estimate/", {**QUOTE_ADDRESS, **extra})
+def quote(client, remote_addr="127.0.0.1", **extra):
+    return client.post(
+        "/donations/shipping-estimate/",
+        {**QUOTE_ADDRESS, **extra},
+        REMOTE_ADDR=remote_addr,
+    )
 
 
 def test_shipping_quote_for_a_complete_address(client, donation_page, printful_client):
@@ -598,6 +647,48 @@ def test_shipping_quotes_are_cached(client, donation_page, printful_client):
     quote(client)
     quote(client, address_line_1="2 Other St")  # same country, state and ZIP
     assert printful_client.estimate_order_costs.call_count == 1
+
+
+@pytest.fixture
+def low_quote_limits():
+    with (
+        mock.patch("donations.views.SHIPPING_ESTIMATE_CLIENT_LIMIT", 2),
+        mock.patch("donations.views.SHIPPING_ESTIMATE_GLOBAL_LIMIT", 3),
+    ):
+        yield
+
+
+def test_shipping_quotes_are_limited_per_visitor(
+    client, donation_page, printful_client, low_quote_limits
+):
+    assert quote(client, zip="78701").status_code == 200
+    assert quote(client, zip="78702").status_code == 200
+    response = quote(client, zip="78703")
+    assert response.status_code == 429
+    assert response["Retry-After"] == "600"
+    assert "Too many shipping quotes" in response.json()["errors"]["__all__"]
+    assert printful_client.estimate_order_costs.call_count == 2
+    # another visitor still gets quotes
+    assert quote(client, zip="78704", remote_addr="203.0.113.9").status_code == 200
+
+
+def test_shipping_quotes_are_limited_site_wide(client, donation_page, low_quote_limits):
+    for i, address in enumerate(["203.0.113.1", "203.0.113.2", "203.0.113.3"]):
+        assert quote(client, zip=f"7870{i}", remote_addr=address).status_code == 200
+    response = quote(client, zip="78709", remote_addr="203.0.113.4")
+    assert response.status_code == 429
+
+
+def test_cached_quotes_do_not_count_against_the_limit(
+    client, donation_page, low_quote_limits
+):
+    for _ in range(5):
+        assert quote(client).status_code == 200
+
+
+def test_shipping_quote_limit_fails_open_without_redis(client, donation_page):
+    with mock.patch("donations.views.cache.incr", side_effect=ConnectionError):
+        assert quote(client).status_code == 200
 
 
 def test_shipping_quote_is_post_only(client, donation_page):

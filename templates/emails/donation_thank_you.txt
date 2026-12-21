@@ -1,6 +1,6 @@
 {% autoescape off %}
 Hi {{order.donation_name}},
-Thank you. Your {{order.display_amount}} gift funds the testing, releases, and maintenance of 180+ free C++ libraries.
+Thank you. Your {{gift_amount}} gift funds the testing, releases, and maintenance of 180+ free C++ libraries.
 One small ask. If your company uses Boost, forward this email to whoever handles giving, or ask HR about a match. It's the fastest way to double what you just did.
 Thanks for your support,
 The Boost Team
@@ -11,11 +11,13 @@ Organization: [The C++ Alliance, Inc.], fiscal sponsor of the Boost C++ Librarie
 Tax status: 501(c)(3) nonprofit, EIN 82-2439331
 Donor: {{order.donation_name}} {{order.corporation_name}}
 Date of gift: {{order.created_at}}
-Gift amount: {{order.display_amount}}
-Payment: {{card_brand}} ending in {{card_last_4}} · Transaction {{order.uuid}}
+Gift amount: {{gift_amount}}
+{% if shirt_value %}Thank you shirt, estimated value: {{shirt_value}}
+Tax-deductible amount: {{deductible_amount}}
+{% endif %}Payment: {{card_brand}} ending in {{card_last_4}} · Transaction {{order.uuid}}
 
-No goods or services were provided in exchange for this contribution.
-Your gift is tax-deductible. Your accountant or tax advisor can tell you how much you can deduct on your return. Please keep this receipt for your records.
+{% if shirt_value %}In exchange for this contribution you received a thank you shirt with an estimated fair market value of {{shirt_value}}. The amount of your contribution that is tax-deductible is limited to the amount that exceeds this value: {{deductible_amount}}.{% else %}No goods or services were provided in exchange for this contribution.
+Your gift is tax-deductible.{% endif %} Your accountant or tax advisor can tell you how much you can deduct on your return. Please keep this receipt for your records.
 
 [The C++ Alliance, Inc.] is a 501(c)(3) nonprofit organization, EIN 82-2439331, and the fiscal sponsor of the Boost C++ Libraries. Contributions are tax-deductible. This message is not tax advice.
 {% endautoescape %}

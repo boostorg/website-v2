@@ -851,12 +851,26 @@ class DonationPage(BasePage):
                             {"errors": {"stripe_error": "Card requires action."}},
                             status=400,
                         )
+                    # A shirt is accepted once the payment has gone through
+                    # (form validation already checked the shipping details)
+                    shirt_accepted = bool(
+                        order.get("payment_intent_status") == "succeeded"
+                        and form.shirt_order
+                    )
+                    # The gift alone: covered shirt shipping is charged too but
+                    # is not part of the gift
+                    gift_cents = order.get("amount") - order.get("shipping_amount", 0)
+                    shirt_value_cents = (
+                        DonationForm.SHIRT_VALUE_CENTS if shirt_accepted else 0
+                    )
                     donation = CharitableDonation.objects.create(
                         donation_name=f"{order.get("first_name")} {order.get("last_name")}",
                         email=order.get("email"),
-                        # The gift alone: covered shirt shipping is charged too
-                        # but is not part of the (tax-deductible) gift
-                        amount=order.get("amount") - order.get("shipping_amount", 0),
+                        # The tax-deductible amount: the gift less the estimated
+                        # value of a thank you shirt the donor accepted
+                        amount=gift_cents - shirt_value_cents,
+                        gift_amount=gift_cents,
+                        shirt_value=shirt_value_cents,
                         stripe_payment_id=order.get("payment_intent_id"),
                         corporation_name=order.get("organization"),
                         giving_for_org=order.get("giving_for_org"),
@@ -872,12 +886,7 @@ class DonationPage(BasePage):
                         donation.id, card_last_4, card_brand, email
                     )
 
-                    # Thank you shirt: only once the payment has gone through
-                    # (form validation already checked the shipping details)
-                    if (
-                        order.get("payment_intent_status") == "succeeded"
-                        and form.shirt_order
-                    ):
+                    if shirt_accepted:
                         create_printful_shirt_order.delay(
                             external_id=donation.uuid.hex, **form.shirt_order
                         )

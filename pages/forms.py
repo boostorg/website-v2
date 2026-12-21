@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 class DonationForm(forms.Form):
     # Gifts of this amount or more (in cents) can include a thank you shirt
     SHIRT_MINIMUM_CENTS = 10000
+    # Estimated fair market value of the shirt (in cents); it isn't tax-deductible
+    SHIRT_VALUE_CENTS = 2500
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
