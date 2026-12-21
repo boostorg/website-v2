@@ -41,6 +41,49 @@ class CharitableDonation(models.Model):
         default=False, help_text="Do not display this donation publicly."
     )
 
+    class ShirtOrderStatus(models.TextChoices):
+        NONE = "", "No shirt"
+        PENDING = "pending", "Pending"
+        CREATED = "created", "Created"
+        FAILED = "failed", "Failed"
+
+    shirt_order_status = models.CharField(
+        max_length=16,
+        choices=ShirtOrderStatus.choices,
+        default=ShirtOrderStatus.NONE,
+        blank=True,
+        editable=False,
+    )
+    shirt_order = models.JSONField(
+        null=True,
+        blank=True,
+        editable=False,
+        help_text="The Printful order details (recipient, template and variant), "
+        "kept so a failed order can be sent again.",
+    )
+    printful_order_id = models.CharField(
+        max_length=64, blank=True, default="", editable=False
+    )
+    shirt_order_error = models.TextField(
+        blank=True,
+        default="",
+        editable=False,
+        help_text="Why Printful didn't take the shirt order, when it failed.",
+    )
+
+    def retry_shirt_order(self):
+        """Send a failed shirt order to Printful again (from a shell)."""
+        from pages.tasks import create_printful_shirt_order
+
+        if self.shirt_order_status != self.ShirtOrderStatus.FAILED:
+            raise ValueError("Only a failed shirt order can be retried.")
+        CharitableDonation.objects.filter(pk=self.pk).update(
+            shirt_order_status=self.ShirtOrderStatus.PENDING, shirt_order_error=""
+        )
+        return create_printful_shirt_order.delay(
+            external_id=self.uuid.hex, **self.shirt_order
+        )
+
     def __str__(self):
         return (
             f"{self.donation_name} - {self.display_amount()} - {self.created_at.date()}"
@@ -72,6 +115,10 @@ class CharitableDonation(models.Model):
         FieldPanel("giving_for_org", read_only=True),
         FieldPanel("subscribe_mailing", read_only=True),
         FieldPanel("donor_opt_out", read_only=True),
+        FieldPanel("shirt_order_status", read_only=True),
+        FieldPanel("shirt_order_error", read_only=True),
+        FieldPanel("printful_order_id", read_only=True),
+        FieldPanel("shirt_order", read_only=True),
     ]
 
 

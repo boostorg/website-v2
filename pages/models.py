@@ -876,6 +876,13 @@ class DonationPage(BasePage):
                         giving_for_org=order.get("giving_for_org"),
                         subscribe_mailing=order.get("subscribe_mailing"),
                         donor_opt_out=order.get("donor_opt_out"),
+                        # Kept on the donation so a failed order can be resent
+                        shirt_order=form.shirt_order if shirt_accepted else None,
+                        shirt_order_status=(
+                            CharitableDonation.ShirtOrderStatus.PENDING
+                            if shirt_accepted
+                            else CharitableDonation.ShirtOrderStatus.NONE
+                        ),
                     )
 
                     card_last_4 = order.get("card4")

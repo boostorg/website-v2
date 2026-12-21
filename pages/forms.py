@@ -210,6 +210,10 @@ class DonationForm(forms.Form):
             if not variant_id:
                 self.add_error("shirt_size", "This size isn't available in that color.")
                 return
+            if costs is None:
+                # Never accept a shirt for an address Printful hasn't checked
+                self.add_error(None, self.SHIRT_SUPPLIER_UNAVAILABLE)
+                return
             if data.get("cover_shipping"):
                 if costs.get("shipping") is None:
                     self.add_error(
@@ -284,7 +288,7 @@ class DonationForm(forms.Form):
             return 400, {
                 "errors": {"shirt_size": "This size isn't available in that color."}
             }
-        if costs.get("shipping") is None:
+        if not costs or costs.get("shipping") is None:
             return 503, {
                 "errors": {"__all__": "Shipping can't be calculated right now."}
             }
@@ -370,7 +374,7 @@ class DonationForm(forms.Form):
         (variant id, Printful cost estimate) for the shirt sent to `recipient`.
 
         The variant id is None if the template has no such size and color, and
-        the costs are empty without a store id. Raises PrintfulAPIError (an
+        the costs are None without a store id (the address is unverified). Raises PrintfulAPIError (an
         address Printful won't ship to is a 4xx) or a requests error.
         """
         client = PrintfulAPIClient()
@@ -380,8 +384,10 @@ class DonationForm(forms.Form):
         if not variant_id:
             return None, {}
         if not client.store_id:
-            logger.warning("PRINTFUL_STORE_ID is not set; shirt address not verified")
-            return variant_id, {}
+            # The account-level token can't estimate without a store, so the
+            # address can't be verified
+            logger.error("PRINTFUL_STORE_ID is not set; can't verify shirt address")
+            return variant_id, None
         estimate = client.estimate_order_costs(
             recipient,
             [

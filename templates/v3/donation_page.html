@@ -182,8 +182,9 @@
                             {# Any change to the address or shirt asks for a new shipping quote #}
                             <div class="donation__shirt-section"
                                  x-ref="shirtSection"
+                                 @input="refreshShipping()"
                                  @change="refreshShipping()"
-                                 @field-change.window="refreshShipping()">
+                                 @field-change.window="$nextTick(() => refreshShipping())">
                                 <div class="donation__highlight donation__highlight--orange">
                                     <p class="donation__highlight-lead">
                                         To show our gratitude, we would like to send you an embroidered Boost T-shirt.
@@ -483,18 +484,35 @@
                 "{{ donation_form.delivery_country.html_name }}", "{{ donation_form.address_line_1.html_name }}",
                 "{{ donation_form.city.html_name }}", "{{ donation_form.zip.html_name }}",
             ];
+            // The fields the shipping price depends on; a quote is only current for these values
+            const SHIPPING_PRICE_FIELDS = [
+                "{{ donation_form.delivery_country.html_name }}", "{{ donation_form.state.html_name }}",
+                "{{ donation_form.zip.html_name }}", "{{ donation_form.shirt_size.html_name }}",
+                "{{ donation_form.shirt_color.html_name }}",
+            ];
+            const shippingPriceKey = (data) => SHIPPING_PRICE_FIELDS.map((name) => (data.get(name) || "").trim()).join("|");
             const elements = stripe.elements({mode: 'setup', currency: 'usd', allowedPaymentMethodTypes: ['card'], paymentMethodCreation: 'manual'});
             return {
                 errors: {custom_amount: "", form: "", fields: {}},
                 submitting: false,
                 shippingQuote: "",
+                // shippingPriceKey() of the values shippingQuote was quoted for
+                quoteKey: "",
                 quoteTimer: null,
                 quoteRequest: 0,
-                // Wait for the donor to pause, then quote the address entered so far
+                // Wait for the donor to pause, then quote the address entered so far. A change to anything
+                // the price depends on drops the shown amount at once, and any reply still on its way.
                 refreshShipping() {
                     clearTimeout(this.quoteTimer);
+                    const key = shippingPriceKey(new FormData(document.getElementById("donation-form")));
+                    if (key !== this.quoteKey) {
+                        this.quoteRequest++;
+                        this.shippingQuote = "";
+                        this.quoteKey = "";
+                    }
                     this.quoteTimer = setTimeout(() => this.fetchShippingQuote(), 400);
                 },
+                // Quote the current address; resolves to the amount shown, or "" without one
                 async fetchShippingQuote() {
                     const form = document.getElementById("donation-form");
                     const entered = new FormData(form);
@@ -502,23 +520,32 @@
                     // A state is needed only where the page shows a state dropdown
                     const needsState = form.querySelector('select[name="{{ donation_form.state.html_name }}"]');
                     const request = ++this.quoteRequest;
+                    const key = shippingPriceKey(entered);
                     if (!SHIPPING_QUOTE_FIELDS.every(filled) || (needsState && !filled("{{ donation_form.state.html_name }}"))) {
                         this.shippingQuote = "";
-                        return;
+                        this.quoteKey = "";
+                        return "";
                     }
                     const body = new FormData();
                     body.append("csrfmiddlewaretoken", entered.get("csrfmiddlewaretoken"));
                     for (const name of [...SHIRT_FIELDS, "{{ donation_form.email.html_name }}"]) {
                         if (entered.has(name)) body.append(name, entered.get(name));
                     }
+                    let quote = "";
                     try {
                         const response = await fetch("{% url 'shipping_estimate' %}", {method: "POST", body});
                         const json = await response.json();
-                        // Ignore answers to older requests
-                        if (request === this.quoteRequest) this.shippingQuote = response.ok ? json.shipping : "";
-                    } catch {
-                        if (request === this.quoteRequest) this.shippingQuote = "";
-                    }
+                        quote = response.ok ? json.shipping || "" : "";
+                    } catch {}
+                    // Ignore answers to older requests
+                    if (request !== this.quoteRequest) return "";
+                    this.shippingQuote = quote;
+                    this.quoteKey = quote ? key : "";
+                    return quote;
+                },
+                // A quote shown for exactly the address and shirt in the form
+                hasCurrentQuote(data) {
+                    return !!this.shippingQuote && this.quoteKey === shippingPriceKey(data);
                 },
                 init() {
                     const payment = elements.create('payment');
@@ -531,6 +558,21 @@
                     this.submitting = true;
                     this.errors = {custom_amount: "", form: "", fields: {}};
                     try {
+                        // Send no shirt order when the donor declined it, or when CSS hid the shirt section
+                        // (gift under $100, or given on behalf of an organization).
+                        const shirtHidden = getComputedStyle(this.$refs.shirtSection).display === 'none';
+                        const withShirt = !shirtHidden && !event.submitter?.hasAttribute('data-without-shirt');
+                        // Covering shipping adds the amount the label shows, so the donor must have seen a
+                        // current one: quote now if it's missing or out of date, and stop if there's none
+                        const entered = new FormData(form);
+                        if (withShirt && entered.get("{{ donation_form.cover_shipping.html_name }}") && !this.hasCurrentQuote(entered)) {
+                            clearTimeout(this.quoteTimer);
+                            if (!(await this.fetchShippingQuote())) {
+                                this.errors.fields = {"{{ donation_form.cover_shipping.html_name }}": "We couldn't get a shipping cost for this address. Check your shipping details and try again, or uncheck this option."};
+                                this.errors.form = "Please check your shipping details above.";
+                                return;
+                            }
+                        }
                         const {error: submitError} = await elements.submit();
                         if (submitError) return (this.errors.form = submitError.message);
                         const {paymentMethod, error} = await stripe.createPaymentMethod({elements});
@@ -538,10 +580,7 @@
 
                         const formData = new FormData(form);
                         formData.append('payment_method', paymentMethod.id);
-                        // Send no shirt order when the donor declined it, or when CSS hid the shirt section
-                        // (gift under $100, or given on behalf of an organization).
-                        const shirtHidden = getComputedStyle(this.$refs.shirtSection).display === 'none';
-                        if (shirtHidden || event.submitter?.hasAttribute('data-without-shirt')) {
+                        if (!withShirt) {
                             SHIRT_FIELDS.forEach((name) => formData.delete(name));
                         }
                         const response = await fetch(form.action, {method: "POST", body: formData});

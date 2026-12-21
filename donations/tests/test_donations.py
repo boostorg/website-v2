@@ -1,9 +1,10 @@
 """Donation page view tests. The Stripe and Printful clients are mocked, so no keys or
 network are needed.
 
-Run: docker compose exec web pytest donations/tests.py
+Run: docker compose exec web pytest donations/tests/test_donations.py
 """
 
+from uuid import uuid4
 from types import SimpleNamespace as NS
 from unittest import mock
 
@@ -538,13 +539,35 @@ def test_printful_outage_refuses_the_shirt_donation(
 def test_cover_shipping_without_a_quote_refuses_the_donation(
     client, donation_page, stripe_client, printful_client
 ):
-    printful_client.store_id = None  # no store: Printful can't quote shipping
+    printful_client.estimate_order_costs.return_value = {"result": {"costs": {}}}
     response = post_shirt(client, cover_shipping="on")
     assert response.status_code == 400
     assert (
         "couldn't calculate shipping" in response.json()["errors"]["cover_shipping"][0]
     )
     stripe_client.v1.payment_intents.create.assert_not_called()
+
+
+@pytest.mark.parametrize("cover_shipping", [{}, {"cover_shipping": "on"}])
+def test_shirt_is_refused_when_the_address_cant_be_verified(
+    client, donation_page, stripe_client, printful_client, cover_shipping
+):
+    printful_client.store_id = None  # no store: Printful can't check the address
+    response = post_shirt(client, **cover_shipping)
+    assert response.status_code == 400
+    assert (
+        "couldn't reach our shirt supplier" in response.json()["errors"]["__all__"][0]
+    )
+    printful_client.estimate_order_costs.assert_not_called()
+    stripe_client.v1.payment_intents.create.assert_not_called()
+    assert not CharitableDonation.objects.exists()
+
+
+def test_shipping_quote_without_a_store_is_unavailable(
+    client, donation_page, printful_client
+):
+    printful_client.store_id = None
+    assert quote(client).status_code == 503
 
 
 def test_unconfirmed_payment_places_no_shirt_order(
@@ -557,14 +580,70 @@ def test_unconfirmed_payment_places_no_shirt_order(
     printful_client.create_order.assert_not_called()
 
 
-def test_rejected_printful_order_keeps_the_donation(
+def test_created_shirt_order_is_recorded(client, donation_page, printful_client):
+    printful_client.create_order.return_value = {"result": {"id": 9876}}
+    post_shirt(client)
+    donation = CharitableDonation.objects.get()
+    assert donation.shirt_order_status == "created"
+    assert donation.printful_order_id == "9876"
+    assert donation.shirt_order["variant_id"] == 8924
+    assert donation.shirt_order["recipient"]["zip"] == "78701"
+
+
+def test_donation_without_a_shirt_has_no_shirt_order(client, donation_page):
+    post(client, price="price_100")
+    donation = CharitableDonation.objects.get()
+    assert donation.shirt_order_status == "" and donation.shirt_order is None
+
+
+def test_rejected_printful_order_keeps_the_donation_and_records_it(
     client, donation_page, printful_client
 ):
-    # The card is already charged by then; the order failure is only logged.
+    # The card is already charged by then, so the donation stays
     printful_client.create_order.side_effect = PrintfulAPIError(400, "Bad order")
     response = post_shirt(client)
     assert response.status_code == 200
-    assert CharitableDonation.objects.exists()
+    donation = CharitableDonation.objects.get()
+    assert donation.shirt_order_status == "failed"
+    assert "Bad order" in donation.shirt_order_error
+    assert printful_client.create_order.call_count == 1  # rejections aren't retried
+
+
+def test_rejected_printful_order_fails_the_task(printful_client):
+    from pages.tasks import PrintfulOrderFailed, create_printful_shirt_order
+
+    printful_client.create_order.side_effect = PrintfulAPIError(400, "Bad order")
+    result = create_printful_shirt_order.apply(
+        kwargs=dict(external_id=uuid4().hex, recipient={}, template_id=1, variant_id=2)
+    )
+    assert result.failed() and isinstance(result.result, PrintfulOrderFailed)
+
+
+def test_shirt_order_is_marked_failed_when_retries_run_out(
+    client, donation_page, printful_client
+):
+    printful_client.create_order.side_effect = PrintfulAPIError(503, "Down")
+    post_shirt(client)
+    donation = CharitableDonation.objects.get()
+    assert printful_client.create_order.call_count == 6  # first try + 5 retries
+    assert donation.shirt_order_status == "failed"
+    assert "Gave up after 5 retries" in donation.shirt_order_error
+
+
+def test_failed_shirt_order_can_be_retried(client, donation_page, printful_client):
+    printful_client.create_order.side_effect = PrintfulAPIError(400, "Bad order")
+    post_shirt(client)
+    donation = CharitableDonation.objects.get()
+
+    printful_client.create_order.side_effect = None
+    printful_client.create_order.return_value = {"result": {"id": 555}}
+    donation.retry_shirt_order()
+    donation.refresh_from_db()
+    assert donation.shirt_order_status == "created"
+    assert donation.printful_order_id == "555" and donation.shirt_order_error == ""
+    kwargs = printful_client.create_order.call_args.kwargs
+    assert kwargs["external_id"] == donation.uuid.hex
+    assert kwargs["recipient"]["zip"] == "78701"
 
 
 # ---------- shipping quote endpoint
