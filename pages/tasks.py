@@ -94,7 +94,7 @@ def send_donation_receipt(donation_id, card_last_4, card_brand, email):
         "shipping_amount": (
             donation.display_shipping_amount if donation.shipping_amount else ""
         ),
-        "total_charged": f"${donation.shipping_amount + donation.gift_amount:,.2f}",
+        "total_charged": f"${(donation.gift_amount + donation.shipping_amount) / 100:,.2f}",
         "deductible_amount": f"${donation.amount / 100:,.2f}",
     }
 
