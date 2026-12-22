@@ -198,6 +198,9 @@
 }
 
 .donation_form:has(#decline-shirt:checked) {
+    /* No shirt: drop it, and its shipping, from the summary */
+    --donation-shirt-row-display: none;
+    --donation-deductible-value: var(--donation-gift-amount);
     --donation-noshirt-confirm-display: flex;
 }
 
@@ -308,7 +311,7 @@
 .donation__promo-img {
     display: block;
     width: 100%;
-    aspect-ratio: 4 / 6;
+    aspect-ratio: 4 / 5;
     object-fit: cover;
 }
 
@@ -539,6 +542,12 @@
 
 .donation_page table.donation__totals tr:last-child > * {
     border-bottom: 0;
+}
+
+.donation_page table.donation__totals .donation__totals-total > * {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-medium);
+    font-weight: var(--font-weight-medium);
 }
 
 .donation_page table.donation__totals .donation__totals-main > * {
@@ -1054,10 +1063,6 @@
     .donation__promo {
         flex: none;
         width: 100%;
-    }
-
-    .donation__promo-img {
-        aspect-ratio: 16 / 10;
     }
 
     .donation__prices {

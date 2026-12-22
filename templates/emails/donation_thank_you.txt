@@ -14,7 +14,12 @@ Date of gift: {{order.created_at}}
 Gift amount: {{gift_amount}}
 {% if shirt_value %}Thank you shirt, estimated value: {{shirt_value}}
 Tax-deductible amount: {{deductible_amount}}
-{% endif %}Payment: {{card_brand}} ending in {{card_last_4}} · Transaction {{order.uuid}}
+{% endif %}
+{% if shipping_amount %}
+Shipping (not tax-deductible): {{shipping_amount}}
+Total charged: {{total_charged}}
+{% endif %}
+Payment: {{card_brand}} ending in {{card_last_4}} · Transaction {{order.uuid}}
 
 {% if shirt_value %}In exchange for this contribution you received a thank you shirt with an estimated fair market value of {{shirt_value}}. The amount of your contribution that is tax-deductible is limited to the amount that exceeds this value: {{deductible_amount}}.{% else %}No goods or services were provided in exchange for this contribution.
 Your gift is tax-deductible.{% endif %} Your accountant or tax advisor can tell you how much you can deduct on your return. Please keep this receipt for your records.

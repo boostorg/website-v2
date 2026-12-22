@@ -235,6 +235,17 @@ Env:
       secretKeyRef:
         name: stripe
         key: stripe_public_key
+  # Printful settings from secrets
+  - name: PRINTFUL_API_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: printful
+        key: printful_api_token
+  - name: PRINTFUL_STORE_ID
+    valueFrom:
+      secretKeyRef:
+        name: printful
+        key: printful_store_id
   # Static content cache timeout
   - name: STATIC_CACHE_TIMEOUT
     value: "60"
@@ -247,6 +258,9 @@ Env:
     value: "true"
   - name: WAGTAILADMIN_BASE_URL
     value: https://www.boost.org
+  # Non secret printful settings
+  - name: PRINTFUL_CONFIRM_ORDERS
+    value: "true"
 
 # robots.txt is served by the nginx pod (see configmap-robots.yaml).
 robotsTxt: |

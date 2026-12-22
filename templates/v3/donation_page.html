@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static humanize wagtailcore_tags wagtailimages_tags %}
+{% load static humanize l10n wagtailcore_tags wagtailimages_tags %}
 {% block title %}{{ page.title }}{% endblock %}
 {% block description %}{{ page.search_description }}{% endblock %}
 {% block donation_popup %}
@@ -66,6 +66,8 @@
                 <form class="donation_form"
                       method="post"
                       @submit="onSubmit"
+                      @input="updateTotal()"
+                      @change="updateTotal()"
                       id="donation-form"
                       novalidate>
                     {% csrf_token %}
@@ -102,6 +104,7 @@
                                                    class="{% if not price.unit_amount %}custom-amount-button{% endif %}"
                                                    name="price"
                                                    value="{{ price.id }}"
+                                                   {% if price.unit_amount %}data-cents="{{ price.unit_amount|unlocalize }}"{% endif %}
                                                    {% if price.id == default_donation_price %}checked{% endif %} />
                                             <label for="{{ price.id }}" class="btn btn-secondary">
                                                 {% if price.unit_amount %}
@@ -360,13 +363,20 @@
                                         <th scope="row">Thank you shirt, estimated value</th>
                                         <td>$25</td>
                                     </tr>
-                                    <tr class="donation__totals-ship">
+                                    {# Gifts under $100 never include a shirt, so no shipping is charged #}
+                                    <tr class="donation__totals-ship"
+                                        x-ref="shipRow"
+                                        x-show="!giftCents || giftCents >= SHIRT_MINIMUM_CENTS">
                                         <th scope="row">Shipping included (not tax-deductible)</th>
                                         <td x-text="shippingQuote || 'Added for your address'">Added for your address</td>
                                     </tr>
                                     <tr>
                                         <th scope="row">Tax-deductible amount</th>
                                         <td class="donation__deductible"></td>
+                                    </tr>
+                                    <tr class="donation__totals-total">
+                                        <th scope="row">Total</th>
+                                        <td x-text="totalLabel" aria-live="polite"></td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -495,6 +505,28 @@
             return {
                 errors: {custom_amount: "", form: "", fields: {}},
                 submitting: false,
+                SHIRT_MINIMUM_CENTS: {{ donation_form.SHIRT_MINIMUM_CENTS|unlocalize }},
+                giftCents: 0,
+                coversShipping: false,
+                // Read the gift and whether shipping is covered from the form. donation.css already
+                // decides when shipping applies (shirt chosen, not declined, not for an organization).
+                updateTotal() {
+                    const form = document.getElementById("donation-form");
+                    const price = form.querySelector('input[name="price"]:checked');
+                    const custom = form.elements["{{ donation_form.custom_amount.html_name }}"].value.trim();
+                    if (price?.dataset.cents) this.giftCents = Number(price.dataset.cents);
+                    else this.giftCents = price && /^\d+$/.test(custom) ? Number(custom) * 100 : 0;
+                    const shipRow = getComputedStyle(this.$refs.shipRow).getPropertyValue("--donation-ship-row-display").trim();
+                    this.coversShipping = shipRow !== "none" && this.giftCents >= this.SHIRT_MINIMUM_CENTS;
+                },
+                // The amount the card will be charged: the gift, plus shipping when it's covered
+                get totalLabel() {
+                    if (!this.giftCents) return "Enter an amount";
+                    const dollars = (cents) => "$" + (cents / 100).toLocaleString("en-US", {minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2});
+                    if (!this.coversShipping) return dollars(this.giftCents);
+                    if (!this.shippingQuote) return `${dollars(this.giftCents)} + shipping`;
+                    return dollars(this.giftCents + Math.round(Number(this.shippingQuote.replace(/[^\d.]/g, "")) * 100));
+                },
                 shippingQuote: "",
                 // shippingPriceKey() of the values shippingQuote was quoted for
                 quoteKey: "",
@@ -548,6 +580,7 @@
                     return !!this.shippingQuote && this.quoteKey === shippingPriceKey(data);
                 },
                 init() {
+                    this.$nextTick(() => this.updateTotal());
                     const payment = elements.create('payment');
                     payment.mount("#payment-element");
                 },

@@ -26,6 +26,11 @@ class CharitableDonation(models.Model):
         help_text="Estimated value in cents of the thank you shirt the donor "
         "accepted; 0 without a shirt.",
     )
+    shipping_amount = models.PositiveIntegerField(
+        default=0,
+        editable=False,
+        help_text="Estimated value in cents of the shipping for the shirt. 0 is no shirt accepted.",
+    )
     stripe_payment_id = models.CharField(max_length=255, editable=False)
     corporation_name = models.CharField(
         max_length=255, editable=False, blank=True, default=""
@@ -99,6 +104,9 @@ class CharitableDonation(models.Model):
     def display_shirt_value(self):
         return f"${self.shirt_value / 100:,.2f}"
 
+    def display_shipping_amount(self):
+        return f"${self.shipping_amount / 100:,.2f}"
+
     def send_thank_you_email(self):
         pass
 
@@ -108,6 +116,7 @@ class CharitableDonation(models.Model):
         FieldPanel("email", read_only=True),
         FieldPanel("gift_amount", read_only=True),
         FieldPanel("shirt_value", read_only=True),
+        FieldPanel("shipping_amount", read_only=True),
         FieldPanel("amount", read_only=True),
         FieldPanel("stripe_payment_id", read_only=True),
         FieldPanel("corporation_name", read_only=True),

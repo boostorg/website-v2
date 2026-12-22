@@ -21,6 +21,10 @@
   <p style="margin:14px 0 0 0;">Thank you shirt, estimated value: {{ shirt_value }}</p>
   <p style="margin:14px 0 0 0;">Tax-deductible amount: {{ deductible_amount }}</p>
   {% endif %}
+  {% if shipping_amount %}
+  <p style="margin:14px 0 0 0;">Shipping (not tax-deductible): {{shipping_amount}}</p>
+  <p style="margin:14px 0 0 0;">Total charged: {{total_charged}}</p>
+  {% endif %}
   <p style="margin:14px 0 0 0;">Payment: {{ card_brand }} ending in {{ card_last_4 }} · Transaction {{ order.uuid }}</p>
   {% if shirt_value %}
   <p style="margin:14px 0 0 0;">In exchange for this contribution you received a thank you shirt with an estimated fair market value of {{ shirt_value }}. The amount of your contribution that is tax-deductible is limited to the amount that exceeds this value: {{ deductible_amount }}.</p>

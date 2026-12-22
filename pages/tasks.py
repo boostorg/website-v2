@@ -91,6 +91,10 @@ def send_donation_receipt(donation_id, card_last_4, card_brand, email):
         "card_brand": str(card_brand).capitalize(),
         "gift_amount": donation.display_gift_amount(),
         "shirt_value": donation.display_shirt_value() if donation.shirt_value else "",
+        "shipping_amount": (
+            donation.display_shipping_amount if donation.shipping_amount else ""
+        ),
+        "total_charged": f"${donation.shipping_amount + donation.gift_amount:,.2f}",
         "deductible_amount": f"${donation.amount / 100:,.2f}",
     }
 
@@ -150,6 +154,7 @@ def create_printful_shirt_order(self, external_id, recipient, template_id, varia
     from printful.printful import PrintfulAPIClient, PrintfulAPIError
 
     Status = CharitableDonation.ShirtOrderStatus
+    client = PrintfulAPIClient()
 
     def fail(reason, exc):
         _record_shirt_order(
@@ -163,9 +168,9 @@ def create_printful_shirt_order(self, external_id, recipient, template_id, varia
             fail(f"Gave up after {self.max_retries} retries: {exc}", exc)
         raise self.retry(exc=exc, countdown=60 * (self.request.retries + 1))
 
-    confirm = not settings.DEBUG
+    confirm = settings.PRINTFUL_CONFIRM_ORDERS
     try:
-        result = PrintfulAPIClient().create_order(
+        result = client.create_order(
             recipient=recipient,
             items=[
                 {
@@ -180,6 +185,10 @@ def create_printful_shirt_order(self, external_id, recipient, template_id, varia
     except PrintfulAPIError as e:
         if e.status_code == 429 or e.status_code >= 500:
             retry_or_fail(e)
+        try:
+            result = client.get_order(f"@{external_id}")
+        except (PrintfulAPIError, requests.RequestException):
+            fail(f"Printful rejected the order ({e.status_code}): {e.message}", e)
         fail(f"Printful rejected the order ({e.status_code}): {e.message}", e)
     except requests.RequestException as e:
         retry_or_fail(e)

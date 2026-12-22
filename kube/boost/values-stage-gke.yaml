@@ -266,6 +266,17 @@ Env:
       secretKeyRef:
         name: stripe
         key: stripe_public_key
+  # Printful settings from secrets
+  - name: PRINTFUL_API_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: printful
+        key: printful_api_token
+  - name: PRINTFUL_STORE_ID
+    valueFrom:
+      secretKeyRef:
+        name: printful
+        key: printful_store_id
 
 # robots.txt is served by the nginx pod (see configmap-robots.yaml).
 robotsTxt: |
