@@ -360,12 +360,12 @@ def test_shirt_order_is_created_after_payment(
     assert kwargs["recipient"]["name"] == "Ada Lovelace"
 
 
-@pytest.mark.parametrize("debug, confirmed", [(False, True), (True, False)])
-def test_shirt_order_is_confirmed_only_when_debug_is_off(
+@pytest.mark.parametrize("debug, confirmed", [(False, False), (True, True)])
+def test_shirt_order_is_confirmed_only_when_printful_confirm_is_off(
     client, donation_page, printful_client, settings, debug, confirmed
 ):
     # Confirming sends the order for fulfillment and charges the Printful account
-    settings.DEBUG = debug
+    settings.PRINTFUL_CONFIRM_ORDERS = debug
     assert post_shirt(client).status_code == 200
     assert printful_client.create_order.call_args.kwargs["confirm"] is confirmed
 
