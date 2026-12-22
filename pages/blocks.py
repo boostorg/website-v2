@@ -4,6 +4,7 @@ from wagtail.blocks import RichTextBlock
 from wagtail.blocks import StreamBlock
 from wagtail.blocks import StructBlock
 from wagtail.blocks import URLBlock
+from wagtail.images.blocks import ImageChooserBlock
 from wagtail.embeds.blocks import EmbedBlock
 from wagtailmarkdown.blocks import MarkdownBlock
 
@@ -54,4 +55,20 @@ class LegalPageCardBlock(StructBlock):
     )
     content = RichTextBlock(
         required=True,
+    )
+
+
+class FaqBlock(StructBlock):
+    title = CharBlock(required=True)
+    content = RichTextBlock(required=True)
+
+
+class ShirtImageColorVariantBlock(StructBlock):
+    color_name = CharBlock(
+        required=True, help_text="Name of the shirt color from printful."
+    )
+    images = StreamBlock(
+        [
+            ("image", ImageChooserBlock()),
+        ],
     )

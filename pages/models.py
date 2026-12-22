@@ -6,7 +6,6 @@ from functools import cmp_to_key
 
 from structlog import get_logger
 from wagtail.admin.panels import FieldPanel
-from wagtail.blocks import RichTextBlock
 from wagtail.contrib.table_block.blocks import TableBlock
 from wagtail.fields import RichTextField
 from wagtail.models import PageManager
@@ -17,6 +16,7 @@ from wagtail.search import index
 from django.conf import settings
 from django.core.cache import cache
 from django.core.paginator import Paginator
+from django.contrib.auth import get_user_model
 from django.db.models import (
     ExpressionWrapper,
     FloatField,
@@ -46,11 +46,10 @@ from waffle import flag_is_active
 
 
 from badges.display import active_badges_prefetch
-from core.blocks import ButtonBlock
 from donations.models import CharitableDonation
 from donations.utils import get_prices_for_product, get_default_price_for_product
 from libraries.utils import library_filter_options
-from pages.blocks import POST_BLOCKS, LegalPageCardBlock
+from pages.blocks import POST_BLOCKS, LegalPageCardBlock, FaqBlock
 from pages.feed import (
     CONTENT_TYPES_BY_BLOCK,
     FEED_FILTER_TERMS,
@@ -60,7 +59,8 @@ from pages.feed import (
 from pages.forms import DonationForm
 from pages.mixins import BasePage
 from pages.notifications import mark_post_seen, mark_posts_seen
-from pages.tasks import send_donation_receipt
+from pages.tasks import create_printful_shirt_order, send_donation_receipt
+
 
 from news.constants import DESCRIPTION_SUMMARY_MAX_LENGTH
 from news.tasks import summary_dispatcher
@@ -725,19 +725,8 @@ class DonationPage(BasePage):
     parent_page_types = ["pages.RoutableHomePage"]
     subpage_types = []
 
-    body = StreamField(
-        [
-            ("text", RichTextBlock(features=settings.RICH_TEXT_FEATURES)),
-            ("table", TableBlock()),
-            ("button", ButtonBlock()),
-        ]
-    )
-    post_form_body = StreamField(
-        [
-            ("text", RichTextBlock(features=settings.RICH_TEXT_FEATURES)),
-        ],
-        blank=True,
-        null=True,
+    header_text = models.TextField(
+        default="",
     )
     legal_copy = RichTextField(
         help_text="Text that will appear in small font underneath the form as a disclaimer.",
@@ -760,12 +749,40 @@ class DonationPage(BasePage):
             " from stripe will be respected by the form."
         ),
     )
+    testimonial_quote = models.TextField(
+        default="",
+        help_text="Quote from boost user to display as a testimonial.",
+    )
+    testimonial_user = models.ForeignKey(
+        get_user_model(),
+        on_delete=models.SET_NULL,
+        null=True,
+    )
+    usage_table = StreamField(
+        [
+            ("table", TableBlock()),
+        ],
+        min_num=1,
+        max_num=1,
+        null=True,
+    )
+    faq_content = StreamField(
+        [
+            ("faq", FaqBlock()),
+        ],
+        null=True,
+        blank=True,
+    )
 
     content_panels = BasePage.content_panels + [
-        "body",
+        "image",
+        "header_text",
         "donation_product_id",
         "legal_copy",
-        "post_form_body",
+        "testimonial_quote",
+        "testimonial_user",
+        "usage_table",
+        "faq_content",
     ]
 
     def get_context(self, request, *args, **kwargs):
@@ -834,15 +851,39 @@ class DonationPage(BasePage):
                             {"errors": {"stripe_error": "Card requires action."}},
                             status=400,
                         )
+                    # A shirt is accepted once the payment has gone through
+                    # (form validation already checked the shipping details)
+                    shirt_accepted = bool(
+                        order.get("payment_intent_status") == "succeeded"
+                        and form.shirt_order
+                    )
+                    # The gift alone: covered shirt shipping is charged too but
+                    # is not part of the gift
+                    gift_cents = order.get("amount") - order.get("shipping_amount", 0)
+                    shirt_value_cents = (
+                        DonationForm.SHIRT_VALUE_CENTS if shirt_accepted else 0
+                    )
                     donation = CharitableDonation.objects.create(
                         donation_name=f"{order.get("first_name")} {order.get("last_name")}",
                         email=order.get("email"),
-                        amount=order.get("amount"),
+                        # The tax-deductible amount: the gift less the estimated
+                        # value of a thank you shirt the donor accepted
+                        amount=gift_cents - shirt_value_cents,
+                        gift_amount=gift_cents,
+                        shirt_value=shirt_value_cents,
                         stripe_payment_id=order.get("payment_intent_id"),
                         corporation_name=order.get("organization"),
                         giving_for_org=order.get("giving_for_org"),
                         subscribe_mailing=order.get("subscribe_mailing"),
                         donor_opt_out=order.get("donor_opt_out"),
+                        shipping_amount=order.get("shipping_amount", 0),
+                        # Kept on the donation so a failed order can be resent
+                        shirt_order=form.shirt_order if shirt_accepted else None,
+                        shirt_order_status=(
+                            CharitableDonation.ShirtOrderStatus.PENDING
+                            if shirt_accepted
+                            else CharitableDonation.ShirtOrderStatus.NONE
+                        ),
                     )
 
                     card_last_4 = order.get("card4")
@@ -852,6 +893,11 @@ class DonationPage(BasePage):
                     send_donation_receipt.delay(
                         donation.id, card_last_4, card_brand, email
                     )
+
+                    if shirt_accepted:
+                        create_printful_shirt_order.delay(
+                            external_id=donation.uuid.hex, **form.shirt_order
+                        )
 
                     return JsonResponse(
                         {

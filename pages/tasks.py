@@ -73,6 +73,14 @@ def send_post_published_email(page_id):
 
 @shared_task
 def send_donation_receipt(donation_id, card_last_4, card_brand, email):
+    """
+    Email the donor's receipt.
+
+    When the donor accepted a thank you shirt, the receipt discloses its
+    estimated value and the tax-deductible amount (the donation's `amount`)
+    alongside the full gift, as required when goods are given in return for a
+    contribution.
+    """
     from donations.models import CharitableDonation
 
     donation = CharitableDonation.objects.get(id=donation_id)
@@ -81,6 +89,13 @@ def send_donation_receipt(donation_id, card_last_4, card_brand, email):
         "order": donation,
         "card_last_4": card_last_4,
         "card_brand": str(card_brand).capitalize(),
+        "gift_amount": donation.display_gift_amount(),
+        "shirt_value": donation.display_shirt_value() if donation.shirt_value else "",
+        "shipping_amount": (
+            donation.display_shipping_amount if donation.shipping_amount else ""
+        ),
+        "total_charged": f"${(donation.gift_amount + donation.shipping_amount) / 100:,.2f}",
+        "deductible_amount": f"${donation.amount / 100:,.2f}",
     }
 
     text_content = render_to_string(
@@ -101,3 +116,94 @@ def send_donation_receipt(donation_id, card_last_4, card_brand, email):
     )
     msg.attach_alternative(html_content, "text/html")
     msg.send()
+
+
+class PrintfulOrderFailed(Exception):
+    """Printful didn't take a shirt order; it's recorded on the donation."""
+
+
+def _record_shirt_order(external_id, **fields):
+    from donations.models import CharitableDonation
+
+    updated = CharitableDonation.objects.filter(uuid=external_id).update(**fields)
+    if not updated:
+        logger.error("No donation %s to record its shirt order on", external_id)
+
+
+@shared_task(bind=True, max_retries=5)
+def create_printful_shirt_order(self, external_id, recipient, template_id, variant_id):
+    """
+    Create the Printful order for a donor's thank you shirt.
+
+    The arguments come from DonationForm.shirt_order, which the form has
+    already checked with Printful. With DEBUG off the order is confirmed, so
+    Printful charges the account and sends it for fulfillment straight away.
+    With DEBUG on it is only a draft, which can be confirmed or deleted in the
+    Printful dashboard. `external_id` (the donation's uuid) makes the order
+    unique, so a retry can't create or charge for a second one.
+
+    Retries on Printful server errors, rate limits and network failures. When
+    Printful rejects the order, or the retries run out, the donation is kept
+    (the donor has paid) and marked with the failure, which shows in the
+    donation admin; CharitableDonation.retry_shirt_order sends it again. The
+    task then fails rather than reporting success.
+    """
+    import requests
+
+    from donations.models import CharitableDonation
+    from printful.printful import PrintfulAPIClient, PrintfulAPIError
+
+    Status = CharitableDonation.ShirtOrderStatus
+    client = PrintfulAPIClient()
+
+    def fail(reason, exc):
+        _record_shirt_order(
+            external_id, shirt_order_status=Status.FAILED, shirt_order_error=reason
+        )
+        logger.error("Printful shirt order %s failed: %s", external_id, reason)
+        raise PrintfulOrderFailed(reason) from exc
+
+    def retry_or_fail(exc):
+        if self.request.retries >= self.max_retries:
+            fail(f"Gave up after {self.max_retries} retries: {exc}", exc)
+        raise self.retry(exc=exc, countdown=60 * (self.request.retries + 1))
+
+    confirm = settings.PRINTFUL_CONFIRM_ORDERS
+    try:
+        result = client.create_order(
+            recipient=recipient,
+            items=[
+                {
+                    "variant_id": variant_id,
+                    "product_template_id": template_id,
+                    "quantity": 1,
+                }
+            ],
+            external_id=external_id,
+            confirm=confirm,
+        )
+    except PrintfulAPIError as e:
+        if e.status_code == 429 or e.status_code >= 500:
+            retry_or_fail(e)
+        try:
+            result = client.get_order(f"@{external_id}")
+        except (PrintfulAPIError, requests.RequestException):
+            fail(f"Printful rejected the order ({e.status_code}): {e.message}", e)
+        fail(f"Printful rejected the order ({e.status_code}): {e.message}", e)
+    except requests.RequestException as e:
+        retry_or_fail(e)
+
+    order_id = result.get("result", {}).get("id")
+    _record_shirt_order(
+        external_id,
+        shirt_order_status=Status.CREATED,
+        printful_order_id=str(order_id or ""),
+        shirt_order_error="",
+    )
+    logger.info(
+        "Printful shirt order %s created as %s order %s",
+        external_id,
+        "a confirmed" if confirm else "a draft",
+        order_id,
+    )
+    return order_id

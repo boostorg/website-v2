@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static wagtailcore_tags wagtailimages_tags %}
+{% load static humanize l10n wagtailcore_tags wagtailimages_tags %}
 {% block title %}{{ page.title }}{% endblock %}
 {% block description %}{{ page.search_description }}{% endblock %}
 {% block donation_popup %}
@@ -7,84 +7,580 @@
 {% block extra_head %}
     {{ block.super }}
     <script src="https://js.stripe.com/endive/stripe.js"></script>
+    {% comment %}
+        Per-price state for donation.css, so step 2 reacts to the chosen amount without JavaScript.
+        When a preset price's radio is checked it sets:
+          --donation-gift-amount              the amount shown on step 2
+          --donation-deductible-with-shirt    the amount less the shirt's estimated value ($25)
+          shirt eligibility variables         gifts of $100 (10000 cents) or more
+        The giving_for_org reset in donation.css outranks these rules (it keys off an id).
+    {% endcomment %}
+    <style>
+        {% for price in donation_prices %}
+            {% if price.unit_amount %}
+                {% widthratio price.unit_amount 100 1 as dollars %}
+                .donation_page:has(input[name="price"][value="{{ price.id }}"]:checked) {
+                    --donation-gift-amount: "${{ dollars|intcomma }}";
+                    {% if price.unit_amount >= 10000 %}
+                        --donation-deductible-with-shirt: "${{ dollars|add:"-25"|intcomma }}";
+                        --donation-shirt-display: flex;
+                        --donation-shirt-actions-display: block;
+                        --donation-donate-display: none;
+                        --donation-shirt-eligible-row: table-row;
+                        --donation-shirt-eligible-block: block;
+                    {% else %}
+                        --donation-under-note-display: flex;
+                    {% endif %}
+                }
+                {% if price.unit_amount >= 10000 %}
+                    .donation_page:has(input[name="price"][value="{{ price.id }}"]:checked):has(#checkbox-giving_for_org:checked) {
+                        --donation-org-note-display: block;
+                    }
+                {% endif %}
+            {% endif %}
+        {% endfor %}
+    </style>
+{% endblock %}
+{% block main_content_wrapper %}
+    <div class="donation-page-container">
 {% endblock %}
 {% block content %}
-    <div class="donation_page" x-data="createDonationForm()">
-        <h1>{{ page.title }}</h1>
-        {% for block in self.body %}
-            {% include_block block %}
-        {% endfor %}
-        <form class="donation_form"
-              method="post"
-              @submit="onSubmit"
-              id="donation-form">
-            {% csrf_token %}
-            <div class="donation__prices">
-                {% for price in donation_prices %}
-                    <div class="donation__price-group">
-                        <input type="radio"
-                               id="{{ price.id }}"
-                               class="{% if not price.unit_amount %}custom-amount-button{% endif %}"
-                               name="price"
-                               value="{{ price.id }}"
-                               {% if price.id == default_donation_price %}checked{% endif %} />
-                        <label for="{{ price.id }}">
-                            {% if price.unit_amount %}
-                                {% with price.unit_amount|stringformat:"s"|slice:":-2" as dollar_price %}
-                                    {% with price.unit_amount|stringformat:"s"|slice:"-2:" as cents_price %}
-                                        {% include "v3/includes/_button.html" with label="$"|add:dollar_price style="secondary" extra_classes="btn-flex" %}
-                                    {% endwith %}
-                                {% endwith %}
-                            {% else %}
-                                {% include "v3/includes/_button.html" with label="Other" style="secondary" extra_classes="btn-flex" %}
-                            {% endif %}
-                        </label>
+    <section class="donation-hero hero hero--with-background-image hero--with-bg-and-image"
+             style="--hero-bg-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1440' height='360'%3E%3Crect width='1440' height='360' fill='%23a6a8ae'/%3E%3Ctext x='1400' y='330' text-anchor='end' font-family='sans-serif' font-size='16' fill='%23f7f7f8'%3EHeader image placeholder%3C/text%3E%3C/svg%3E&quot;)"
+             aria-label="{{ page.title }}">
+        <div class="hero__block">
+            <div class="hero__content">
+                <div class="hero__meta">
+                    <div class="hero__text-block">
+                        <h1 class="hero__title">{{ page.title }}</h1>
+                        <p class="hero__description">{{ page.header_text }}</p>
                     </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    <div class="v3-container">
+        <div class="donation_page" x-data="createDonationForm()">
+            <section class="donation_card donation_card--form"
+                     aria-labelledby="donation-step-heading">
+                <form class="donation_form"
+                      method="post"
+                      @submit="onSubmit"
+                      @input="updateTotal()"
+                      @change="updateTotal()"
+                      id="donation-form"
+                      novalidate>
+                    {% csrf_token %}
+                    {# Checked = step 2. Every step change on this page is driven by CSS variables keyed off this input. #}
+                    <input type="checkbox"
+                           class="donation__step-toggle"
+                           id="start-step-2"
+                           name="start-step-2"
+                           aria-label="Continue to your details" />
+                    <aside class="donation__promo" aria-label="Thank you shirts">
+                        {% if page.image %}
+                            {% image page.image fill-600x900 class="donation__promo-img" %}
+                        {% else %}
+                            <div class="donation__promo-img donation__promo-img--placeholder"
+                                 role="img"
+                                 aria-label="Photo placeholder: embroidered Boost T-shirts">Photo of both shirts</div>
+                        {% endif %}
+                    </aside>
+                    <div class="donation__main">
+                        <p class="donation__stepcount" aria-live="polite">
+                            <span class="donation__stepcount--1">Step 1 of 2</span>
+                            <span class="donation__stepcount--2">Step 2 of 2</span>
+                        </p>
+                        {# STEP 1 #}
+                        <div class="donation__panel donation__panel--1">
+                            <h2 class="donation__heading" id="donation-step-heading">Choose your gift</h2>
+                            <fieldset class="donation__fieldset">
+                                <legend class="field__label">Donation amount</legend>
+                                <div class="donation__prices">
+                                    {% for price in donation_prices %}
+                                        <div class="donation__price-group">
+                                            <input type="radio"
+                                                   id="{{ price.id }}"
+                                                   class="{% if not price.unit_amount %}custom-amount-button{% endif %}"
+                                                   name="price"
+                                                   value="{{ price.id }}"
+                                                   {% if price.unit_amount %}data-cents="{{ price.unit_amount|unlocalize }}"{% endif %}
+                                                   {% if price.id == default_donation_price %}checked{% endif %} />
+                                            <label for="{{ price.id }}" class="btn btn-secondary">
+                                                {% if price.unit_amount %}
+                                                    {% widthratio price.unit_amount 100 1 as dollars %}
+                                                    ${{ dollars|intcomma }}
+                                                {% else %}
+                                                    Other
+                                                {% endif %}
+                                            </label>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </fieldset>
+                            <div class="donation__row donation_form__custom_amount">
+                                {% include "v3/includes/_field_include.html" with bound_field=donation_form.custom_amount alpine_error="errors.custom_amount" %}
+                            </div>
+                            <div class="donation__highlight donation__highlight--yellow">
+                                <h3 class="donation__subheading">Our Thank You to Supporters</h3>
+                                <p>
+                                    When you give $100 or more, you have the option to choose an embroidered Boost T-shirt as a token of our thanks.
+                                </p>
+                            </div>
+                            <p class="donation__small donation__notes">
+                                Choosing a shirt reduces the tax-deductible part of your gift by the shirt's estimated value. Shirts may not be available in all areas. Please see the FAQ below for details.
+                            </p>
+                            <div class="donation__actions">
+                                <label for="start-step-2"
+                                       class="btn btn-accent donation__btn-wide donation__step-btn"
+                                       aria-hidden="true">Continue</label>
+                            </div>
+                        </div>
+                        {# STEP 2 #}
+                        <div class="donation__panel donation__panel--2">
+                            <h2 class="donation__sr">Your gift and details</h2>
+                            <div class="donation__highlight donation__highlight--teal donation__gift">
+                                <div class="donation__gift-text">
+                                    <span class="donation__gift-label">Your one-time gift to the Boost C++ Libraries</span>
+                                    <span class="donation__gift-amount donation__amount-value"></span>
+                                </div>
+                                <label for="start-step-2"
+                                       class="btn btn-secondary donation__gift-adjust donation__step-btn"
+                                       aria-hidden="true">Adjust your gift amount</label>
+                            </div>
+                            <div class="donation__highlight donation__highlight--yellow donation__under-note">
+                                <p>
+                                    When you give $100 or more, you have the option to choose an embroidered Boost T-shirt as a token of our thanks.
+                                </p>
+                            </div>
+                            <div class="donation__row">
+                                {% include "v3/includes/_field_include.html" with bound_field=donation_form.first_name %}
+                                {% include "v3/includes/_field_include.html" with bound_field=donation_form.last_name %}
+                            </div>
+                            <div class="donation__row">
+                                {% include "v3/includes/_field_include.html" with bound_field=donation_form.email %}
+                            </div>
+                            <div class="donation__row">
+                                {% include "v3/includes/_field_include.html" with bound_field=donation_form.giving_for_org %}
+                            </div>
+                            <div class="donation__row donation_form__org_input">
+                                {% include "v3/includes/_field_include.html" with bound_field=donation_form.organization %}
+                            </div>
+                            <div class="donation__row">
+                                {% include "v3/includes/_field_include.html" with bound_field=donation_form.subscribe_mailing %}
+                            </div>
+                            <div class="donation__row">
+                                {% include "v3/includes/_field_include.html" with bound_field=donation_form.donor_opt_out %}
+                            </div>
+                            <div class="field">
+                                <div class="field__label-row">
+                                    <span class="field__label">Card</span>
+                                </div>
+                                <div id="payment-element" class="donation__cardslot"></div>
+                            </div>
+                            <p class="donation__note donation__org-note">
+                                Thank you shirts are offered with personal gifts, so this gift will not include one.
+                            </p>
+                            {# THANK YOU SHIRT: shown for gifts of $100 or more that are not on behalf of an organization #}
+                            {# Any change to the address or shirt asks for a new shipping quote #}
+                            <div class="donation__shirt-section"
+                                 x-ref="shirtSection"
+                                 @input="refreshShipping()"
+                                 @change="refreshShipping()"
+                                 @field-change.window="$nextTick(() => refreshShipping())">
+                                <div class="donation__highlight donation__highlight--orange">
+                                    <p class="donation__highlight-lead">
+                                        To show our gratitude, we would like to send you an embroidered Boost T-shirt.
+                                    </p>
+                                </div>
+                                <p class="donation__note donation__custom-note">
+                                    Thank you shirts are included with gifts of $100 or more. If your custom amount is less than $100, your gift will be completed without a shirt.
+                                </p>
+                                <div class="donation__shirt-block">
+                                    <h3 class="donation__subheading">Where should we send your shirt?</h3>
+                                    <div class="donation__row">
+                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.delivery_name alpine_error="errors.fields.delivery_name" %}
+                                        {% include "v3/includes/_field_dropdown.html" with name=donation_form.delivery_country.html_name label=donation_form.delivery_country.label selected=donation_form.delivery_country.value options=donation_form.delivery_country.field.choices placeholder="--" extra_class="donation__country" alpine_error="errors.fields.delivery_country" only %}
+                                    </div>
+                                    <div class="donation__row">
+                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.address_line_1 alpine_error="errors.fields.address_line_1" %}
+                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.address_line_2 alpine_error="errors.fields.address_line_2" %}
+                                    </div>
+                                    <div class="donation__row">
+                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.city alpine_error="errors.fields.city" %}
+                                        {% comment %}
+                                            State: a dropdown of the chosen country's states when Printful lists
+                                            them (US, CA, AU, ...), otherwise free text. Only one of the two is
+                                            rendered, so only one "state" value is submitted. The label is "State"
+                                            for the US and "Province or Territory" for other countries with a list.
+                                        {% endcomment %}
+                                        <div class="field donation__state"
+                                             x-data="{
+                                                 country: '{{ donation_form.delivery_country.value|default:''|escapejs }}',
+                                                 state: '{{ donation_form.state.value|default:''|escapejs }}',
+                                                 get states() { return window.donationStateOptions[this.country] || []; },
+                                                 get label() {
+                                                     if (this.country === 'US') return 'State';
+                                                     return this.states.length ? 'Province or Territory' : '{{ donation_form.state.label|escapejs }}';
+                                                 }
+                                             }"
+                                             @field-change.window="if ($event.detail.name === '{{ donation_form.delivery_country.html_name }}' && $event.detail.value !== country) { country = $event.detail.value; state = ''; }"
+                                             :class="{ 'field--error': errors.fields.state }">
+                                            <div class="field__label-row">
+                                                <label class="field__label" for="field-{{ donation_form.state.html_name }}" x-text="label">{{ donation_form.state.label }}</label>
+                                            </div>
+                                            <template x-if="states.length">
+                                                <select class="field__select"
+                                                        id="field-{{ donation_form.state.html_name }}"
+                                                        name="{{ donation_form.state.html_name }}"
+                                                        autocomplete="address-level1"
+                                                        x-model="state"
+                                                        :aria-invalid="!!errors.fields.state"
+                                                        :aria-describedby="errors.fields.state ? 'field-{{ donation_form.state.html_name }}-error' : null">
+                                                    <option value="">--</option>
+                                                    <template x-for="[code, name] in states" :key="code">
+                                                        <option :value="code" x-text="name" :selected="code === state"></option>
+                                                    </template>
+                                                </select>
+                                            </template>
+                                            <template x-if="!states.length">
+                                                <div class="field__control">
+                                                    <input class="field__input"
+                                                           type="text"
+                                                           id="field-{{ donation_form.state.html_name }}"
+                                                           name="{{ donation_form.state.html_name }}"
+                                                           autocomplete="address-level1"
+                                                           x-model="state"
+                                                           :aria-invalid="!!errors.fields.state"
+                                                           :aria-describedby="errors.fields.state ? 'field-{{ donation_form.state.html_name }}-error' : null">
+                                                </div>
+                                            </template>
+                                            <div class="field__error-container">
+                                                <p class="field__error"
+                                                   id="field-{{ donation_form.state.html_name }}-error"
+                                                   role="alert"
+                                                   aria-live="polite"
+                                                   style="display: none"
+                                                   x-show="errors.fields.state"
+                                                   x-text="errors.fields.state"></p>
+                                            </div>
+                                        </div>
+                                        {% include "v3/includes/_field_include.html" with bound_field=donation_form.zip alpine_error="errors.fields.zip" %}
+                                    </div>
+                                    <div class="donation__row donation__row--full">
+                                        <div class="donation__col">
+                                            {% include "v3/includes/_field_include.html" with bound_field=donation_form.phone alpine_error="errors.fields.phone" %}
+                                        </div>
+                                    </div>
+                                    <div class="donation__highlight donation__highlight--yellow donation__country-note">
+                                        <p>
+                                            <strong>Don't see your country in the list?</strong> We may not be able to send a shirt to your location because of shipping restrictions. Please consider sending it to a friend or family member in a country available for selection, or complete your donation without a shirt.
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="donation__shirt-pick">
+                                    <fieldset class="donation__fieldset donation__shirts">
+                                        <legend class="donation__sr">Select your shirt</legend>
+                                        <div class="donation__shirts-row">
+                                            {# Each color from the Printful template is one shirt tile; the value is the color's hex code #}
+                                            {% for value, label, images in donation_form.shirt_color_options %}
+                                                <label class="donation__shirt">
+                                                    <input type="radio"
+                                                           name="{{ donation_form.shirt_color.html_name }}"
+                                                           value="{{ value }}"
+                                                           {% if donation_form.shirt_color.value == value %}checked{% endif %} />
+                                                    <span class="donation__shirt-tile">
+                                                        {% comment %}
+                                                            Images from the shirt's color_images for this color. The first shows at rest;
+                                                            on hover donation.css steps the strip through the rest (--shirt-frames = count).
+                                                            The color fill shows if there are no images.
+                                                        {% endcomment %}
+                                                        <span class="donation__shirt-img"
+                                                              style="--shirt-color: {{ value }}; --shirt-frames: {{ images|length|default:1 }}">
+                                                            {% if images %}
+                                                                <span class="donation__shirt-strip">
+                                                                    {% for shirt_image in images %}
+                                                                        {% image shirt_image fill-420x525 alt="" decoding="async" %}
+                                                                    {% endfor %}
+                                                                </span>
+                                                            {% else %}
+                                                                <span class="donation__sr">{{ label }}</span>
+                                                            {% endif %}
+                                                        </span>
+                                                        <span class="donation__shirt-name">{{ label }}</span>
+                                                    </span>
+                                                </label>
+                                            {% endfor %}
+                                        </div>
+                                        <p class="donation__shirts-legend" aria-hidden="true">Select your shirt</p>
+                                        <p class="donation__error donation__center" role="alert" x-show="errors.fields.shirt_color" x-text="errors.fields.shirt_color"></p>
+                                    </fieldset>
+                                    <div class="donation__shirt-side">
+                                        {% include "v3/includes/_field_dropdown.html" with name=donation_form.shirt_size.html_name label=donation_form.shirt_size.label selected=donation_form.shirt_size.value options=donation_form.shirt_size.field.choices placeholder="--" extra_class="donation__size" alpine_error="errors.fields.shirt_size" only %}
+                                        <div>
+                                            <label class="checkbox" for="checkbox-cover_shipping">
+                                                <input class="checkbox__input"
+                                                       type="checkbox"
+                                                       id="checkbox-cover_shipping"
+                                                       name="{{ donation_form.cover_shipping.html_name }}"
+                                                       value="on"
+                                                       {% if donation_form.cover_shipping.value %}checked{% endif %}>
+                                                <span class="checkbox__box" aria-hidden="true">
+                                                    {% include "includes/icon.html" with icon_name="check" icon_class="checkbox__check" %}
+                                                </span>
+                                                <span class="checkbox__label">
+                                                    {# The amount appears once the address is complete enough to quote #}
+                                                    <span x-show="!shippingQuote">I would like to add the shipping cost to my gift.</span>
+                                                    <span x-show="shippingQuote" style="display: none">I would like to add <strong x-text="shippingQuote"></strong> to my gift to cover shipping.</span>
+                                                    <em class="donation__em">Shipping is not tax-deductible.</em>
+                                                </span>
+                                            </label>
+                                            <p class="donation__error" role="alert" x-show="errors.fields.cover_shipping" x-text="errors.fields.cover_shipping"></p>
+                                        </div>
+                                        <div class="donation__highlight donation__highlight--yellow">
+                                            <p>
+                                                <strong>Before you choose:</strong> the shirt has an estimated value of $25. If you accept it, $25 of your gift is not tax-deductible. If you skip it, your full gift stays deductible.
+                                            </p>
+                                        </div>
+                                        <p class="donation__small">
+                                            If you choose a shirt, we share your name and shipping address with Printful, the company that makes and ships it, only to fulfill your order.
+                                        </p>
+                                    </div>
+                                </div>
+                                <p class="donation__small donation__ship-extras">
+                                    Your shirt is made to order by Printful and usually arrives within two to three weeks.
+                                    <span class="donation__duties-note">Outside the United States, your country may charge import duties or taxes on delivery.</span>
+                                </p>
+                            </div>
+                            <table class="donation__totals">
+                                <caption class="donation__sr">Your gift summary</caption>
+                                <tbody>
+                                    <tr class="donation__totals-main">
+                                        <th scope="row">Your gift today</th>
+                                        <td class="donation__amount-value"></td>
+                                    </tr>
+                                    <tr class="donation__totals-shirt">
+                                        <th scope="row">Thank you shirt, estimated value</th>
+                                        <td>$25</td>
+                                    </tr>
+                                    {# Gifts under $100 never include a shirt, so no shipping is charged #}
+                                    <tr class="donation__totals-ship"
+                                        x-ref="shipRow"
+                                        x-show="!giftCents || giftCents >= SHIRT_MINIMUM_CENTS">
+                                        <th scope="row">Shipping included (not tax-deductible)</th>
+                                        <td x-text="shippingQuote || 'Added for your address'">Added for your address</td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Tax-deductible amount</th>
+                                        <td class="donation__deductible"></td>
+                                    </tr>
+                                    <tr class="donation__totals-total">
+                                        <th scope="row">Total</th>
+                                        <td x-text="totalLabel" aria-live="polite"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p class="donation__error" role="alert" x-text="errors.custom_amount"></p>
+                            <p class="donation__error" role="alert" x-text="errors.form"></p>
+                            <div class="donation__actions donation__actions--donate">
+                                {% include "v3/includes/_button.html" with label="Donate" style="accent" type="submit" alpine_disabled="submitting" extra_classes="donation__btn-wide" %}
+                            </div>
+                            <div class="donation__shirt-actions">
+                                {# Checked = the donor asked to skip the shirt; shows the confirmation below. Not submitted (no name). #}
+                                <input type="checkbox"
+                                       class="donation__step-toggle"
+                                       id="decline-shirt"
+                                       aria-label="Complete my donation without a shirt" />
+                                <div class="donation__actions donation__actions--half">
+                                    <label for="decline-shirt"
+                                           class="btn btn-secondary donation__btn-outline donation__decline-btn"
+                                           aria-hidden="true">
+                                        Complete my donation <strong>without a shirt</strong>
+                                    </label>
+                                    <button type="submit"
+                                            class="btn btn-accent"
+                                            :disabled="submitting">
+                                        Complete my gift <strong>with a shirt</strong>
+                                    </button>
+                                </div>
+                                <div class="donation__confirm"
+                                     role="group"
+                                     aria-labelledby="donation-noshirt-question">
+                                    <p id="donation-noshirt-question">
+                                        You have asked to complete your donation without a shirt. Is that correct?
+                                    </p>
+                                    <div class="donation__actions donation__actions--half">
+                                        <label for="decline-shirt"
+                                               class="btn btn-secondary donation__decline-btn"
+                                               aria-hidden="true">Go back</label>
+                                        <button type="submit"
+                                                class="btn btn-accent"
+                                                data-without-shirt
+                                                :disabled="submitting">
+                                            Yes, I want to complete my donation without the thank you shirt
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </section>
+            <section class="donation__supports"
+                     aria-labelledby="donation-supports-heading">
+                <h2 class="donation__heading" id="donation-supports-heading">What your gift supports</h2>
+                <div class="donation_card donation_support_card">
+                    <figure class="donation__quote">
+                        <blockquote class="donation__quote-bubble">
+                            {{ self.testimonial_quote }}
+                        </blockquote>
+                        <div class="donation__quote-tail" aria-hidden="true">
+                            <svg width="32" height="24" viewBox="0 0 32 24">
+                                <path d="M0 0H32L0 24V0Z" />
+                            </svg>
+                        </div>
+                        <figcaption class="donation__quote-author">
+                            {% include "v3/includes/_user_profile.html" with author=self.testimonial_user new_tab=True only %}
+                        </figcaption>
+                    </figure>
+                    <div class="donation_table--dark-wrapper">{{ self.usage_table }}</div>
+                </div>
+            </section>
+            <div class="donation__legal">
+                <small>{{ self.legal_copy|richtext }}</small>
+            </div>
+            <section class="donation_card donation_faq"
+                     aria-labelledby="donation-faq-heading">
+                <h2 class="donation__heading" id="donation-faq-heading">FAQ</h2>
+                {% for block in self.faq_content %}
+                    <details open>
+                        <summary>
+                            {{ block.value.title }}
+                            <svg width="20"
+                                 height="20"
+                                 viewBox="0 0 24 24"
+                                 fill="currentColor"
+                                 xmlns="http://www.w3.org/2000/svg"
+                                 aria-hidden="true">
+                                <path d="M7 8H5v2h2v2h2v2h2v2h2v-2h2v-2h2v-2h2V8h-2v2h-2v2h-2v2h-2v-2H9v-2H7V8z">
+                                </path>
+                            </svg>
+                        </summary>
+                        <p>{{ block.value.content }}</p>
+                    </details>
                 {% endfor %}
-            </div>
-            <div class="donation__row donation_form__custom_amount">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.custom_amount alpine_error="errors.custom_amount" %}
-            </div>
-            <div class="donation__row">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.first_name %}
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.last_name %}
-            </div>
-            <div class="donation__row">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.email %}
-            </div>
-            <div class="donation__row">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.giving_for_org %}
-            </div>
-            <div class="donation__row donation_form__org_input">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.organization %}
-            </div>
-            <div class="donation__row">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.subscribe_mailing %}
-            </div>
-            <div class="donation__row">
-                {% include "v3/includes/_field_include.html" with bound_field=donation_form.donor_opt_out %}
-            </div>
-            <div id="payment-element"></div>
-            <p class="donation__error" role="alert" x-text="errors.form"></p>
-            {% include "v3/includes/_button.html" with label="Donate" style="accent" type="submit" alpine_disabled="submitting" %}
-        </form>
-        <small>{{ self.legal_copy|richtext }}</small>
-        {% for block in self.post_form_body %}
-            {% include_block block %}
-        {% endfor %}
+            </section>
+        </div>
     </div>
+    {{ donation_form.state_options|json_script:"donation-state-options" }}
     <script>
+        // {country code: [[state code, state name], ...]} for the state dropdown
+        window.donationStateOptions = JSON.parse(document.getElementById("donation-state-options").textContent);
+
         window.createDonationForm = function ()
         {
             const stripe = Stripe("{{public_key}}");
+            const SHIRT_FIELDS = [
+                "{{ donation_form.delivery_name.html_name }}", "{{ donation_form.delivery_country.html_name }}",
+                "{{ donation_form.address_line_1.html_name }}", "{{ donation_form.address_line_2.html_name }}",
+                "{{ donation_form.city.html_name }}", "{{ donation_form.state.html_name }}",
+                "{{ donation_form.zip.html_name }}", "{{ donation_form.phone.html_name }}",
+                "{{ donation_form.shirt_id.html_name }}", "{{ donation_form.shirt_size.html_name }}",
+                "{{ donation_form.shirt_color.html_name }}",
+                "{{ donation_form.cover_shipping.html_name }}",
+            ];
+            // Fields that must be filled before shipping can be quoted
+            const SHIPPING_QUOTE_FIELDS = [
+                "{{ donation_form.delivery_country.html_name }}", "{{ donation_form.address_line_1.html_name }}",
+                "{{ donation_form.city.html_name }}", "{{ donation_form.zip.html_name }}",
+            ];
+            // The fields the shipping price depends on; a quote is only current for these values
+            const SHIPPING_PRICE_FIELDS = [
+                "{{ donation_form.delivery_country.html_name }}", "{{ donation_form.state.html_name }}",
+                "{{ donation_form.zip.html_name }}", "{{ donation_form.shirt_size.html_name }}",
+                "{{ donation_form.shirt_color.html_name }}",
+            ];
+            const shippingPriceKey = (data) => SHIPPING_PRICE_FIELDS.map((name) => (data.get(name) || "").trim()).join("|");
             const elements = stripe.elements({mode: 'setup', currency: 'usd', allowedPaymentMethodTypes: ['card'], paymentMethodCreation: 'manual'});
             return {
-                errors:{
-                    'custom_amount': "",
-                    "stripe_errors": ""
-                },
+                errors: {custom_amount: "", form: "", fields: {}},
                 submitting: false,
+                SHIRT_MINIMUM_CENTS: {{ donation_form.SHIRT_MINIMUM_CENTS|unlocalize }},
+                giftCents: 0,
+                coversShipping: false,
+                // Read the gift and whether shipping is covered from the form. donation.css already
+                // decides when shipping applies (shirt chosen, not declined, not for an organization).
+                updateTotal() {
+                    const form = document.getElementById("donation-form");
+                    const price = form.querySelector('input[name="price"]:checked');
+                    const custom = form.elements["{{ donation_form.custom_amount.html_name }}"].value.trim();
+                    if (price?.dataset.cents) this.giftCents = Number(price.dataset.cents);
+                    else this.giftCents = price && /^\d+$/.test(custom) ? Number(custom) * 100 : 0;
+                    const shipRow = getComputedStyle(this.$refs.shipRow).getPropertyValue("--donation-ship-row-display").trim();
+                    this.coversShipping = shipRow !== "none" && this.giftCents >= this.SHIRT_MINIMUM_CENTS;
+                },
+                // The amount the card will be charged: the gift, plus shipping when it's covered
+                get totalLabel() {
+                    if (!this.giftCents) return "Enter an amount";
+                    const dollars = (cents) => "$" + (cents / 100).toLocaleString("en-US", {minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2});
+                    if (!this.coversShipping) return dollars(this.giftCents);
+                    if (!this.shippingQuote) return `${dollars(this.giftCents)} + shipping`;
+                    return dollars(this.giftCents + Math.round(Number(this.shippingQuote.replace(/[^\d.]/g, "")) * 100));
+                },
+                shippingQuote: "",
+                // shippingPriceKey() of the values shippingQuote was quoted for
+                quoteKey: "",
+                quoteTimer: null,
+                quoteRequest: 0,
+                // Wait for the donor to pause, then quote the address entered so far. A change to anything
+                // the price depends on drops the shown amount at once, and any reply still on its way.
+                refreshShipping() {
+                    clearTimeout(this.quoteTimer);
+                    const key = shippingPriceKey(new FormData(document.getElementById("donation-form")));
+                    if (key !== this.quoteKey) {
+                        this.quoteRequest++;
+                        this.shippingQuote = "";
+                        this.quoteKey = "";
+                    }
+                    this.quoteTimer = setTimeout(() => this.fetchShippingQuote(), 400);
+                },
+                // Quote the current address; resolves to the amount shown, or "" without one
+                async fetchShippingQuote() {
+                    const form = document.getElementById("donation-form");
+                    const entered = new FormData(form);
+                    const filled = (name) => (entered.get(name) || "").trim() !== "";
+                    // A state is needed only where the page shows a state dropdown
+                    const needsState = form.querySelector('select[name="{{ donation_form.state.html_name }}"]');
+                    const request = ++this.quoteRequest;
+                    const key = shippingPriceKey(entered);
+                    if (!SHIPPING_QUOTE_FIELDS.every(filled) || (needsState && !filled("{{ donation_form.state.html_name }}"))) {
+                        this.shippingQuote = "";
+                        this.quoteKey = "";
+                        return "";
+                    }
+                    const body = new FormData();
+                    body.append("csrfmiddlewaretoken", entered.get("csrfmiddlewaretoken"));
+                    for (const name of [...SHIRT_FIELDS, "{{ donation_form.email.html_name }}"]) {
+                        if (entered.has(name)) body.append(name, entered.get(name));
+                    }
+                    let quote = "";
+                    try {
+                        const response = await fetch("{% url 'shipping_estimate' %}", {method: "POST", body});
+                        const json = await response.json();
+                        quote = response.ok ? json.shipping || "" : "";
+                    } catch {}
+                    // Ignore answers to older requests
+                    if (request !== this.quoteRequest) return "";
+                    this.shippingQuote = quote;
+                    this.quoteKey = quote ? key : "";
+                    return quote;
+                },
+                // A quote shown for exactly the address and shirt in the form
+                hasCurrentQuote(data) {
+                    return !!this.shippingQuote && this.quoteKey === shippingPriceKey(data);
+                },
                 init() {
+                    this.$nextTick(() => this.updateTotal());
                     const payment = elements.create('payment');
                     payment.mount("#payment-element");
                 },
@@ -93,8 +589,23 @@
                     if (this.submitting) return;
                     const form = event.target;
                     this.submitting = true;
-                    this.errors = {custom_amount: "", form: ""};
+                    this.errors = {custom_amount: "", form: "", fields: {}};
                     try {
+                        // Send no shirt order when the donor declined it, or when CSS hid the shirt section
+                        // (gift under $100, or given on behalf of an organization).
+                        const shirtHidden = getComputedStyle(this.$refs.shirtSection).display === 'none';
+                        const withShirt = !shirtHidden && !event.submitter?.hasAttribute('data-without-shirt');
+                        // Covering shipping adds the amount the label shows, so the donor must have seen a
+                        // current one: quote now if it's missing or out of date, and stop if there's none
+                        const entered = new FormData(form);
+                        if (withShirt && entered.get("{{ donation_form.cover_shipping.html_name }}") && !this.hasCurrentQuote(entered)) {
+                            clearTimeout(this.quoteTimer);
+                            if (!(await this.fetchShippingQuote())) {
+                                this.errors.fields = {"{{ donation_form.cover_shipping.html_name }}": "We couldn't get a shipping cost for this address. Check your shipping details and try again, or uncheck this option."};
+                                this.errors.form = "Please check your shipping details above.";
+                                return;
+                            }
+                        }
                         const {error: submitError} = await elements.submit();
                         if (submitError) return (this.errors.form = submitError.message);
                         const {paymentMethod, error} = await stripe.createPaymentMethod({elements});
@@ -102,6 +613,9 @@
 
                         const formData = new FormData(form);
                         formData.append('payment_method', paymentMethod.id);
+                        if (!withShirt) {
+                            SHIRT_FIELDS.forEach((name) => formData.delete(name));
+                        }
                         const response = await fetch(form.action, {method: "POST", body: formData});
                         const json = await response.json().catch(() => ({error: "Something went wrong. Please try again in a moment."}));
                         if (json.redirect_url) {
@@ -110,7 +624,18 @@
                         }
                         const {custom_amount = [], ...others} = json.errors || {};
                         this.errors.custom_amount = custom_amount.join(" ");
-                        this.errors.form = [json.error, ...Object.values(others).flat()].filter(Boolean).join(" ");
+                        // Shipping and shirt errors show under their own fields
+                        const fields = {};
+                        for (const name of SHIRT_FIELDS) {
+                            if (others[name]) {
+                                fields[name] = others[name].join(" ");
+                                delete others[name];
+                            }
+                        }
+                        this.errors.fields = fields;
+                        const messages = [json.error, ...Object.values(others).flat()];
+                        if (Object.keys(fields).length) messages.push("Please check your shipping details above.");
+                        this.errors.form = messages.filter(Boolean).join(" ");
                     } finally {
                         this.submitting = false;
                     }

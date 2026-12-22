@@ -156,6 +156,7 @@ INSTALLED_APPS += [
     "asciidoctor_sandbox",
     "release_tools",
     "donations",
+    "printful",
 ]
 
 # django-pattern-library settings (used by storybook-django)
@@ -889,3 +890,9 @@ DOWNSCALE_IMAGE_THRESHOLD = 1 * 1024 * 1024  # threshold overwhich to downscale
 # STRIPE SETTINGS
 STRIPE_PRIVATE_KEY = env("STRIPE_PRIVATE_KEY", "")
 STRIPE_PUBLIC_KEY = env("STRIPE_PUBLIC_KEY", "")
+
+# PRINTFUL SETTINGS
+PRINTFUL_API_TOKEN = env("PRINTFUL_API_TOKEN", "")
+# Store that receives orders; needed when the token can see more than one store
+PRINTFUL_STORE_ID = env("PRINTFUL_STORE_ID", None)
+PRINTFUL_CONFIRM_ORDERS = env.bool("PRINTFUL_CONFIRM_ORDERS", default=False)
