@@ -123,7 +123,7 @@ def printful_client():
                 "name": "Canada",
                 "states": [{"code": "ON", "name": "Ontario"}],
             },
-            {"code": "DE", "name": "Germany", "states": None},
+            {"code": "GB", "name": "Germany", "states": None},
         ]
     }
     client.get_product_template.return_value = {"result": SHIRT_TEMPLATE}
@@ -508,10 +508,11 @@ def test_state_code_in_another_case_is_accepted(client, donation_page, printful_
 def test_country_without_states_takes_free_text_region(
     client, donation_page, printful_client
 ):
-    response = post_shirt(client, delivery_country="DE", state="Berlin", zip="10115")
+    response = post_shirt(client, delivery_country="GB", state="London", zip="SW1A 1AA")
+    print(response.json())
     assert response.status_code == 200
     recipient = printful_client.create_order.call_args.kwargs["recipient"]
-    assert recipient["country_code"] == "DE" and recipient["state_name"] == "Berlin"
+    assert recipient["country_code"] == "GB" and recipient["state_name"] == "London"
 
 
 def test_address_printful_cannot_ship_to_refuses_the_donation(
