@@ -28,6 +28,11 @@ class DonationForm(forms.Form):
         client = PrintfulAPIClient()
         printful_countries = client.get_countries().get("result", [])
         countries = [(x.get("code"), x.get("name")) for x in printful_countries]
+        try:
+            countries.remove(("DE", "Germany"))
+        except ValueError:
+            pass
+        countries.sort(key=lambda x: x[1])
         # States per country code, for the countries where Printful needs one
         self.printful_states = {
             x.get("code"): x.get("states") or [] for x in printful_countries
