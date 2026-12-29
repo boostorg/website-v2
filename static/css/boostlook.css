@@ -1,9 +1,9 @@
 /**
- * Boost Look v3 — Development Build
- * New design and development for the Boost C++ Libraries website (boost.io),
- * in collaboration with MetaLab.
+ * Boost Look 2.0
+ * The stylesheet for the Boost C++ Libraries website (boost.io) and for library
+ * documentation, in collaboration with MetaLab.
  * Built from modular sources in src/css/ via build-css.sh
- * Note: boostlook.css remains the current production stylesheet.
+ * Note: this file is generated. Edit the modules in src/css/, not this file.
  * License: BSL-1.0
  */
 
@@ -26,6 +26,7 @@
  * 14-quickbook.css       - Quickbook legacy wrapper, titles, TOC, tables, footer
  * 15-readme.css          - Library README styles
  * 16-responsive-toc.css  - AsciiDoctor responsive TOC layout (768px → 1920px)
+ * 17-site-components.css - Site-specific components (markdown content, post detail)
  */
 
 /**
@@ -850,7 +851,7 @@ html:not(.v3):has(.boostlook) {
  * Font Loading Strategy:
  * - Multiple source paths for resilient loading
  * - Variable fonts for optimal performance
- * - Font-display: block to prevent FOIT (Flash of Invisible Text)
+ * - Font-display: swap so text stays visible while fonts load (no FOIT)
  */
 
 /* Noto Sans Display - Regular */
@@ -860,7 +861,7 @@ html:not(.v3):has(.boostlook) {
   font-weight: 100 900;
   font-stretch: 62.5% 100%;
   font-variation-settings: "wght" 400, "wdth" 62.5;
-  font-display: block;
+  font-display: swap;
   src: url("../font/NotoSansDisplay.ttf") format("truetype"),
     url("/static/font/notosans.woff2") format("woff2"),
     url("../../../../tools/boostlook/notosans.woff2") format("woff2"),
@@ -878,7 +879,7 @@ html:not(.v3):has(.boostlook) {
   font-weight: 100 900;
   font-stretch: 62.5% 100%;
   font-variation-settings: "wght" 400, "wdth" 62.5;
-  font-display: block;
+  font-display: swap;
   src: url("../font/NotoSansDisplay-Italic.ttf") format("truetype"),
     url("/static/font/notosans_ext.woff2") format("woff2"),
     url("../../../../tools/boostlook/notosans_ext.woff2") format("woff2"),
@@ -895,7 +896,7 @@ html:not(.v3):has(.boostlook) {
   font-style: normal;
   font-weight: 100 900;
   font-stretch: 75% 125%;
-  font-display: block;
+  font-display: swap;
   src: url("../font/MonaSansVF.ttf") format("truetype"),
     url("/static/font/v3/mona-sans/mona-sans-vf.ttf") format("truetype"),
     url("../../../../tools/boostlook/MonaSansVF.woff2") format("woff2");
@@ -906,7 +907,7 @@ html:not(.v3):has(.boostlook) {
   font-family: "Monaspace Neon";
   font-style: normal;
   font-weight: 400;
-  font-display: block;
+  font-display: swap;
   src: url("../font/MonaspaceNeonFrozen-Regular.ttf") format("truetype"),
     url("/static/font/MonaspaceNeon-Var.woff2") format("woff2"),
     url("../../../../tools/boostlook/MonaspaceNeon-Var.woff2") format("woff2"),
@@ -922,7 +923,7 @@ html:not(.v3):has(.boostlook) {
   font-family: "Monaspace Xenon";
   font-style: italic;
   font-weight: 400;
-  font-display: block;
+  font-display: swap;
   src: url("../font/MonaspaceXenonFrozen-Italic.ttf") format("truetype"),
     url("/static/font/MonaspaceXenon-Var.woff2") format("woff2"),
     url("../../../../tools/boostlook/MonaspaceXenon-Var.woff2") format("woff2"),
@@ -4423,6 +4424,19 @@ html.dark .boostlook #toctitle .theme-toggle .theme-icon-dark { display: none; }
 
 .boostlook #content:has(.toc.sidebar) {
   display: flex;
+}
+
+/* site.css only sets min-width: 0 on .doc from 1024px up. Below that, the
+   flex item's min-width: auto lets a long code line stretch the article
+   past the viewport and clip the text (#190). */
+.boostlook #content:has(.toc.sidebar) > .doc {
+  min-width: 0;
+}
+
+/* site.css sets .doc { color: #000 }. Paragraphs get their own color, but
+   footnotes inherit that black and vanish in dark mode (#185). */
+.boostlook .doc #footnotes {
+  color: var(--text-main-text-body-secondary, #585A64);
 }
 
 /* Hide the Antora on-page TOC sidebar; the article reclaims the width */
