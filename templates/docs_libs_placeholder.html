@@ -14,6 +14,7 @@
     {% endcomment %}
     <script data-modernizer="boost-legacy-docs-extra-head" src="{% static 'js/v3/boostlook-docs.js' %}" defer></script>
   {% endif %}
+  <link rel="preload" data-modernizer="boost-legacy-docs-extra-head" href="{% static 'css/code-block-styling.css' %}" rel="stylesheet" />
   {% comment %}These style tweaks ensure that legacy doc pages are rendered decently. Specifically, the <img /> tag is heavily used in nav bar for tutorial navigation.<style data-modernizer="boost-legacy-docs-extra-head">
                                                                                                                                                                          img {
                                                                                                                                                                            display: inline-block;
